@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { CatalogService } from '../../services/catalog.service';
 import { errorMessage } from '../../../../shared/interceptors/error.interceptor';
+import { SessionService } from '../../../../shared/services/session.service';
 import { formatearFecha } from '../../../../shared/utils/format';
 import { Debate, MensajeDebate } from '../../../../shared/types/models';
 
@@ -27,6 +28,15 @@ import { Debate, MensajeDebate } from '../../../../shared/types/models';
   *     notice) and a link to the read-only thread, with no input at all;
   *   - **read-only** (`soloLectura`): the full thread with no composer
   *     (the `/catalogo/publico/{id}/debate` page).
+  *
+  * Administrator controls (RF-24, product owner; visible only to the `admin`
+  * role and only outside `soloLectura`): on an **open** debate the admin may
+  * schedule a specific closing day (the date input, normalized by the backend
+  * to the end of the selected day) or close it **now** (the closure pipeline
+  * runs: summary + AI evaluation); on a **closed** debate the admin may
+  * **reopen** it (the deadline is kept when still ahead, re-fixed from now
+  * with the global debate-days otherwise). Mutations emit `actualizado` as
+  * any other mutation; a 403/409/422 surfaces the backend message (RNF-3).
   *
   * The `@asistant` rule is surfaced, not re-implemented (RNF-3/RNF-4; v2.5):
   * a text that starts with `@asistant` asks the assistant inline when it also
@@ -55,6 +65,7 @@ export class DebatePanel {
   readonly actualizado = output<void>();
 
   private readonly catalogo = inject(CatalogService);
+  private readonly sesion = inject(SessionService);
   /** The composer textarea (focus/caret after accepting the suggestion). */
   private readonly textarea = viewChild.required<HTMLTextAreaElement>('debateTextarea');
 
@@ -66,6 +77,12 @@ export class DebatePanel {
   protected readonly publicando = signal(false);
   /** The last backend error message to surface (RNF-3). */
   protected readonly error = signal('');
+  /** `true` when the active user holds the `admin` role (the admin controls). */
+  protected readonly esAdmin = computed(() => this.sesion.tieneRol('admin'));
+  /** The closing day the administrator scheduled (`YYYY-MM-DD`, empty = none). */
+  protected readonly fechaCierre = signal('');
+  /** `true` while an admin mutation (close / deadline / reopen) is in flight. */
+  protected readonly administrando = signal(false);
 
   protected readonly formatearFecha = formatearFecha;
 
@@ -116,6 +133,37 @@ export class DebatePanel {
         }
       })
       .finally(() => this.publicando.set(false));
+  }
+
+  /**
+   * Runs an admin mutation with the shared feedback: the busy flag, the error
+   * surfacing (the backend's Spanish message, RNF-3) and the `actualizado`
+   * emission so the parent reloads the read state.
+   */
+  private ejecutarAdmin(accion: () => Promise<unknown>): void {
+    this.administrando.set(true);
+    this.error.set('');
+    void accion()
+      .then(() => this.actualizado.emit())
+      .catch((err) => this.error.set(errorMessage(err)))
+      .finally(() => this.administrando.set(false));
+  }
+
+  /** The administrator closes the debate now (the closure pipeline runs). */
+  protected cerrarAhora(): void {
+    this.ejecutarAdmin(() => this.catalogo.cerrarDebate(this.ideaId()));
+  }
+
+  /** The administrator schedules the specific closing day (the date input). */
+  protected programarCierre(): void {
+    const fecha = this.fechaCierre().trim();
+    if (!fecha) return;
+    this.ejecutarAdmin(() => this.catalogo.programarCierre(this.ideaId(), fecha));
+  }
+
+  /** The administrator reopens the closed debate. */
+  protected reabrir(): void {
+    this.ejecutarAdmin(() => this.catalogo.reabrirDebate(this.ideaId()));
   }
 
   protected descartarError(): void {
