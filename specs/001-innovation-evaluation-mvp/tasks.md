@@ -1,7 +1,7 @@
 # Tareas de Implementación — Innov-IA MVP
 
 **Documento:** specs/001-innovation-evaluation-mvp/tasks.md
-**Depende de:** `specs/001-innovation-evaluation-mvp/spec.md` (v2.4 — días de debate como configuración global, autorizada por el propietario), `specs/001-innovation-evaluation-mvp/plan.md` (v1.3) y `docs/CONSTITUTION.md`
+**Depende de:** `specs/001-innovation-evaluation-mvp/spec.md` (v2.6 — conversación libre con el asistente y chips de captura sin contexto de empresa, autorizada por el propietario), `specs/001-innovation-evaluation-mvp/plan.md` (v1.3) y `docs/CONSTITUTION.md`
 **Naturaleza:** Desglose de implementación en tareas atómicas (20–30 min cada una). Una tarea NO se marca como hecha hasta cumplir su criterio "Hecho cuando".
 
 > **Ampliación de alcance (v2.1):** el propietario del producto incorporó al MVP el debate de las
@@ -38,6 +38,16 @@
 > y el rastro `Debate.adjustments`/`deadlineHistory`. Quedan registradas en la **Fase 8 / G22** (T-089 y
 > siguientes).
 
+> **Ampliación de alcance (v2.6):** el propietario del producto autoriza: (1) **conversación libre
+> con el asistente** (RF-30, casos 32–33, D16, D24): una nueva vista para **todo usuario con sesión
+> activa**, fuera del flujo de captura —lenguaje natural (español), enraizada en el contexto de
+> empresa vigente (RF-22) y en la conversación hasta el momento, **sin persistencia** (no genera
+> conversación de captura, idea ni borrador); con el asistente caído, 503 con aviso y reintento sin
+> perder la conversación (RNF-1); (2) **chips de captura sin contexto de empresa** (RF-5, caso 24):
+> las respuestas rápidas se siguen ofreciendo con **opciones genéricas y razonables** coherentes con
+> lo ya capturado cuando el contexto no está definido; el array vacío queda solo como degradación de
+> último recurso (D7). Quedan registradas en la **Fase 9 / G23** (T-091 y siguientes).
+
 > **Reglas de ejecución:**
 >
 > * Cada tarea atómica dura 20–30 min; si una tarea parece mayor, dividirla antes de ejecutarla.
@@ -58,6 +68,7 @@
 | **6** | Ampliación de alcance v2.2: decisión final de calificación, umbrales, estados finales, reevaluación, cola en dos etapas, catálogo por zonas (G19/G20) |
 | **7** | Correcciones de captura v2.3: retoma de conversación RESUMEN con resumen editable y abandono explícito de la captura (G21) |
 | **8** | Ampliación v2.4: días de debate como configuración global administrable (retirada del ajuste por idea) (G22) |
+| **9** | Ampliación v2.6: conversación libre con el asistente (RF-30, sin persistencia, 503 con reintento) y chips de captura sin contexto de empresa (RF-5) (G23) |
 
 ---
 
@@ -600,6 +611,26 @@
 
 ---
 
+## Fase 9 — Ampliación de alcance v2.6 (G23)
+
+> Autorizado por el propietario del producto (ampliación v2.6, spec RF-30/RF-5, casos 32–33, D16,
+> D24): conversación libre con el asistente fuera del flujo de captura (sin persistencia; 503 con
+> reintento si el asistente cae) y chips de captura sin contexto de empresa (opciones genéricas y
+> razonables). Ejecutar en orden T-091 → T-092.
+
+### 9.1 G23 — Backend + Frontend: conversación libre + chips sin contexto
+
+- [x] **[T-091] Backend: conversación libre con el asistente (`POST /assistant/chat`)**
+  - **Covers:** RF-30, RF-22, RNF-1, spec v2.6, casos 32–33, D16, D24
+  - **Dependencias:** [T-060], [T-071]
+  - **Hecho cuando:** En la feature `assistant`: `free_chat_prompt` en `domain/prompts.py` (sistema: el asistente responde en **lenguaje natural (español)** a una conversación libre, sin preguntas fijas, campos ni chips; enraizada en el contexto de empresa vigente y en la conversación hasta el momento; sin contexto de empresa → aviso de que no hay contexto definido y **no inventar** datos de la empresa (caso 24, RF-22); salida: texto directo, sin JSON ni marcas); use case `use_cases/free_chat.py` (validación pura: `messages` lista no vacía ≤ 40, cada `text` no vacío ≤ 2000 y `author` ∈ {`usuario`, `asistente`} → 422 con `details.problems`; asistente `None` / `ping()` falso / `AssistantUnavailable` en `generate` → `AssistantUnavailable` con mensaje en español, 503, RNF-1, caso 32; construye el prompt con el contexto de empresa vigente (wiring en `backend/app/deps.py`: `AssistantClientDep` + contexto de la feature `org`, patrón de las demás operaciones de IA, sin imports cruzados, D12) y la conversación (turnos usuario/asistente); devuelve `{reply}`); endpoint `POST /assistant/chat` en `routers/assistant.py` (**cualquier sesión activa**: `SessionDep`, sin guard de rol — proponente/especialista/admin). **No se persiste nada**: no crea conversación de captura, idea ni borrador (D16). Tests unitarios en `tests/unit/features/assistant/test_free_chat.py` (validación 422: lista vacía, >40 mensajes, `author` inválido, `text` >2000; 503 con cliente falso caído; el prompt incluye contexto y conversación; contexto vacío → aviso sin inventar; sin persistencia: no toca ningún store) y API en `tests/api/test_free_chat_api.py` (200 `{reply}` con asistente falso, 422 payload inválido, 503 IA caída, 401 sin sesión); `pytest -q` y `ruff check .` verdes
+- [x] **[T-092] Frontend: vista `/asistente` (conversación libre con el asistente)**
+  - **Covers:** RF-30, RNF-1, RNF-6, spec v2.6, casos 32–33
+  - **Dependencias:** [T-091], [T-004]
+  - **Hecho cuando:** Nueva página `conversacion` en la feature `assistant`: interfaz de chat (burbujas: usuario a la derecha, asistente a la izquierda, con autor y fecha), input de texto con envío (Enter/botón), estado de **carga** durante la llamada, error 503 → aviso en español con botón **Reintentar** que reenvía la última petición **sin perder la conversación**, botón **Limpiar conversación** (con confirmación); la conversación vive **solo en memoria** (signals de Angular): cerrar o recargar la vista la pierde, sin persistencia (D16); `conversacion.service.ts` que llama a `POST /assistant/chat` (array `{author, text}` → `{reply}`); ruta lazy `/asistente` en `app.routes.ts` dentro del shell autenticado (cualquier rol, sin guard de rol); ítem **Asistente** en la navegación principal, visible para todo usuario con sesión; todo responsive y accesible (teclado/aria, RNF-6); `ng build` verde.
+
+---
+
 ## Matriz de cobertura RF → tareas
 
 | RF | Tareas |
@@ -608,7 +639,7 @@
 | RF-2 | T-025, T-027, T-031, T-040, T-041, T-056, T-063, T-087, T-088 |
 | RF-3 | T-008, T-025, T-028, T-031, T-040, T-060, T-063 |
 | RF-4 | T-029, T-031, T-042, T-060, T-061, T-063 |
-| RF-5 | T-025, T-028, T-031, T-040, T-042, T-063 |
+| RF-5 | T-025, T-028, T-031, T-040, T-042, T-063, T-091 |
 | RF-6 | T-030, T-031, T-043, T-063, T-087, T-088 |
 | RF-7 | T-026, T-027, T-030, T-031, T-041, T-044, T-045, T-064 |
 | RF-8 | T-020, T-023, T-024, T-048, T-061, T-065 |
@@ -625,7 +656,7 @@
 | RF-19 | T-022, T-023, T-046, T-047 |
 | RF-20 | T-022, T-035, T-052, T-068, T-077, T-083, T-085 |
 | RF-21 | T-070, T-076 |
-| RF-22 | T-071, T-076 |
+| RF-22 | T-071, T-076, T-091 |
 | RF-23 | T-077, T-084, T-085 |
 | RF-24 | T-072, T-073, T-077, T-078, T-085, T-089, T-090 |
 | RF-25 | T-071, T-073, T-077, T-078 |
@@ -633,5 +664,6 @@
 | RF-27 | T-079, T-080, T-082, T-083, T-084 |
 | RF-28 | T-080, T-081, T-082, T-084 |
 | RF-29 | T-079, T-082, T-085 |
+| RF-30 | T-091, T-092 |
 
-**Cobertura:** los 29 RF (RF-1..RF-29) están cubiertos (RF-21..RF-26 son v2.1, RF-27..RF-29 son v2.2 y la v2.4 reafirma RF-24). **Total de tareas:** 90 (68 del MVP v2.0 + 10 de la ampliación v2.1: T-069..T-078 + 8 de la ampliación v2.2: T-079..T-086 + 2 de la corrección de captura v2.3: T-087..T-088 + 2 de la ampliación v2.4: T-089..T-090).
+**Cobertura:** los 30 RF (RF-1..RF-30) están cubiertos (RF-21..RF-26 son v2.1, RF-27..RF-29 son v2.2, RF-30 es v2.6 y la v2.4 reafirma RF-24). **Total de tareas:** 92 (68 del MVP v2.0 + 10 de la ampliación v2.1: T-069..T-078 + 8 de la ampliación v2.2: T-079..T-086 + 2 de la corrección de captura v2.3: T-087..T-088 + 2 de la ampliación v2.4: T-089..T-090 + 2 de la ampliación v2.6: T-091..T-092).

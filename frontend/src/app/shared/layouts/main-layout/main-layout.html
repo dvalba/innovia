@@ -55,9 +55,19 @@
             routerLinkActive="bg-indigo-50 text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300"
             class="block rounded-lg px-3 py-2 text-sm font-medium text-slate-600 transition hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
             (click)="cerrarMenu()"
-            >Catálogo</a
-          >
-        </li>
+             >Catálogo</a
+            >
+          </li>
+          <!-- Conversación libre (T-092, RF-30, v2.6): visible for every role -->
+          <li>
+            <a
+              routerLink="/asistente"
+              routerLinkActive="bg-indigo-50 text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300"
+              class="block rounded-lg px-3 py-2 text-sm font-medium text-slate-600 transition hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
+              (click)="cerrarMenu()"
+              >Asistente</a
+            >
+          </li>
         @if (isValidator) {
           <li>
             <a

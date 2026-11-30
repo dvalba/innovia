@@ -1,0 +1,108 @@
+<div class="mx-auto flex min-h-[60vh] w-full max-w-2xl flex-col sm:min-h-[70vh]">
+  <div class="flex flex-1 flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900">
+    <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-slate-50 px-4 py-3 dark:border-slate-800 dark:bg-slate-800/60 sm:px-5">
+      <div>
+        <p class="text-sm font-semibold text-slate-900 dark:text-slate-100">
+          Conversación con el asistente
+        </p>
+        <p class="text-xs text-slate-500 dark:text-slate-400">
+          @if (cargando()) {
+            El asistente está escribiendo…
+          } @else {
+            Conversación libre: no se guarda y se pierde al cerrar o recargar la página.
+          }
+        </p>
+      </div>
+      @if (transcript().length > 0) {
+        <button
+          type="button"
+          (click)="abrirLimpiar()"
+          class="shrink-0 rounded-lg px-3 py-1.5 text-sm font-medium text-slate-500 transition hover:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-slate-300 dark:text-slate-400 dark:hover:bg-slate-800"
+        >
+          Limpiar conversación
+        </button>
+      }
+    </div>
+
+    <div #scroll class="flex-1 space-y-2 overflow-y-auto bg-slate-50 p-3 dark:bg-slate-950/40 sm:p-4">
+      @if (transcript().length === 0 && !cargando()) {
+        <p class="py-10 text-center text-sm text-slate-400 dark:text-slate-500">
+          Pregúntale al asistente lo que necesites: ideas, contexto de la
+          empresa, dudas sobre la plataforma…
+        </p>
+      }
+      @for (m of transcript(); track m.id) {
+        @if (m.autor === 'usuario') {
+          <div class="flex flex-col items-end">
+            <div class="max-w-[75%] whitespace-pre-wrap break-words rounded-2xl rounded-br-sm bg-indigo-600 px-4 py-2 text-sm text-white shadow dark:bg-indigo-500">
+              {{ m.text }}
+            </div>
+            <p class="mt-0.5 text-[10px] text-slate-400 dark:text-slate-500">{{ m.fecha }}</p>
+          </div>
+        } @else {
+          <div class="flex flex-col items-start">
+            <div class="max-w-[75%] whitespace-pre-wrap break-words rounded-2xl rounded-bl-sm border border-slate-200 bg-white px-4 py-2 text-sm text-slate-800 shadow-sm dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
+              {{ m.text }}
+            </div>
+            <p class="mt-0.5 text-[10px] text-slate-400 dark:text-slate-500">{{ m.fecha }}</p>
+          </div>
+        }
+      }
+      @if (cargando()) {
+        <p class="flex items-center gap-2 text-xs text-slate-400 dark:text-slate-500" aria-live="polite">
+          <span class="inline-block h-3 w-3 animate-spin rounded-full border-2 border-slate-400 border-t-transparent"></span>
+          El asistente está escribiendo…
+        </p>
+      }
+      @if (errorEnvio()) {
+        <div
+          class="rounded-2xl border border-red-200 bg-red-50 p-4 text-sm dark:border-red-500/30 dark:bg-red-500/10"
+          role="alert"
+        >
+          <p class="mb-3 text-red-700 dark:text-red-300">{{ errorEnvio() }}</p>
+          <button
+            type="button"
+            (click)="reintentar()"
+            class="rounded-lg bg-red-600 px-3 py-1.5 font-medium text-white transition hover:bg-red-700"
+          >
+            Reintentar
+          </button>
+        </div>
+      }
+    </div>
+
+    <div class="border-t border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900 sm:p-4">
+      <form (ngSubmit)="enviarMensaje()" class="flex items-center gap-2">
+        <input
+          type="text"
+          name="mensaje"
+          [ngModel]="texto()"
+          (ngModelChange)="texto.set($event)"
+          aria-label="Escribe tu mensaje al asistente"
+          placeholder="Escribe tu mensaje…"
+          [disabled]="cargando()"
+          class="min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 disabled:cursor-not-allowed disabled:bg-slate-50 dark:border-slate-600 dark:bg-slate-950 dark:text-slate-100 dark:disabled:bg-slate-800/60"
+        />
+        <button
+          type="submit"
+          [disabled]="cargando() || texto().trim() === ''"
+          class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60"
+        >
+          Enviar
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Confirmación de la limpieza de la conversación (D16, RNF-6) -->
+  <app-confirm-dialog
+    [abierto]="limpiando()"
+    titulo="Limpiar conversación"
+    mensaje="La conversación no se guarda en el sistema: al limpiarla se pierde por completo. ¿Deseas continuar?"
+    confirmarEtiqueta="Limpiar conversación"
+    cancelarEtiqueta="Seguir conversando"
+    [peligro]="true"
+    (confirmado)="confirmarLimpiar()"
+    (cancelado)="limpiando.set(false)"
+  />
+</div>

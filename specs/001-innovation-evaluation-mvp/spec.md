@@ -1,7 +1,7 @@
 # Especificación Funcional — Innov-IA MVP
 
 **Documento:** specs/001-innovation-evaluation-mvp/spec.md
-**Versión:** 2.5 — Revisión de alcance del propietario del producto (debate, evaluación IA, contexto de empresa, campo *Recursos estimados*, preferencias de presentación, **decisión final de la calificación y estados finales**, **días de debate como configuración global**, **`@asistant` inline con enlace opcional**). Supera a la v2.4.
+**Versión:** 2.6 — Revisión de alcance del propietario del producto (debate, evaluación IA, contexto de empresa, campo *Recursos estimados*, preferencias de presentación, **decisión final de la calificación y estados finales**, **días de debate como configuración global**, **`@asistant` inline con enlace opcional**, **conversación libre con el asistente** y **chips de captura sin contexto de empresa**). Supera a la v2.5.
 **Estado:** Aprobada por el propietario del producto. Fuente única del alcance del MVP.
 **Fuente de verdad:** Este documento precede a cualquier código (enfoque Spec-First, Constitución §2.4 y §5).
 
@@ -33,6 +33,11 @@
 **Cambio de alcance v2.5 (solicitud expresa del propietario del producto):**
 
 1. **`@asistant` inline con enlace opcional:** la invocación del asistente en el debate pasa a ser **`@asistant` seguido de la petición** (p. ej. `@asistant ¿es viable financieramente?`), que responde inline en el hilo; el **enlace a un mensaje concreto del debate deja de ser obligatorio** y queda como **contexto opcional** (sin enlace, el asistente responde a la petición sobre la idea y el debate en general). El token `@asistant` **sin petición** (solo o con espacios) se publica como mensaje de usuario corriente, sin invocar al asistente (caso 19, RF-25, D14). Un enlace a un mensaje inexistente sigue rechazándose (400).
+
+**Cambio de alcance v2.6 (solicitud expresa del propietario del producto):**
+
+1. **Conversación libre con el asistente (RF-30):** nueva vista accesible para **todo usuario con sesión activa**, para conversar libremente con el asistente **fuera del flujo de captura** (sugerencias de ideas de innovación, ayuda para desarrollarlas, preguntas sobre el uso de la plataforma), sin preguntas fijas, campos ni chips. La respuesta es en **lenguaje natural (español)** y se enraíza en el contexto de empresa vigente (RF-22, caso 24) y en la conversación hasta el momento. La conversación **no se persiste** (dura lo que la vista: cerrar o recargar la pierde; no genera conversación de captura, idea ni borrador, D16). Si el asistente está caído, el sistema lo notifica y permite reintentar sin perder la conversación (RNF-1).
+2. **Chips de captura sin contexto de empresa (RF-5):** las respuestas rápidas de la captura se siguen ofreciendo cuando el contexto de empresa no está definido: el asistente propone **opciones genéricas y razonables** para el campo en curso, coherentes con lo ya capturado, sin inventar datos concretos de la empresa; el array vacío queda solo como degradación de último recurso (D7, caso 24, D16).
 
 ---
 
@@ -146,6 +151,7 @@ El asistente recorre un orden fijo de campos, aceptando también narrativa libre
 **RF-5 — Respuestas rápidas (chips)**
 
 * Criterio de aceptación: Para cada pregunta, el sistema debe ofrecer **respuestas rápidas (chips) generadas por la IA** para el campo en curso, enraizadas en el perfil de organización y los campos ya capturados, además de la respuesta libre por texto (sustitución aprobada del catálogo fijo, D7).
+* Criterio de aceptación: Cuando el contexto de empresa no está definido, el sistema debe seguir ofreciendo chips con **opciones genéricas y razonables** para el campo, coherentes con lo ya capturado, sin inventar datos concretos de la empresa (v2.6, caso 24); el array vacío queda solo como degradación de último recurso (D7).
 * Criterio de aceptación: Al seleccionar un chip, el sistema debe tomarlo como la respuesta completa del campo.
 * Criterio de aceptación: Los chips permanecen disponibles hasta que el campo quede respondido.
 
@@ -273,7 +279,7 @@ Notificaciones únicamente in-app, con punto de acceso visible, contador de no l
 
 **RF-22 — Inyección del contexto de empresa en la IA**
 
-* Criterio de aceptación: El contexto de empresa debe inyectarse en **todas** las operaciones de la IA: preguntas y chips de la captura (RF-2/RF-5), sugerencia del título (RF-4), mejoras y refinamientos (RF-8/RF-11), intervención en el debate (RF-25) y evaluación de ideas (RF-26).
+* Criterio de aceptación: El contexto de empresa debe inyectarse en **todas** las operaciones de la IA: preguntas y chips de la captura (RF-2/RF-5), sugerencia del título (RF-4), mejoras y refinamientos (RF-8/RF-11), intervención en el debate (RF-25), evaluación de ideas (RF-26) y conversación libre con el asistente (RF-30).
 * Criterio de aceptación: El perfil de organización (nombre, sector, misión, objetivos estratégicos) forma parte de la plantilla y se gestiona desde la misma sección; la información que el administrador deje allí es la que la IA usa.
 * Criterio de aceptación: Si el contexto es vacío o contiene solo secciones sin contenido, la IA opera sin contexto y el sistema muestra un aviso al administrador.
 
@@ -327,6 +333,15 @@ Notificaciones únicamente in-app, con punto de acceso visible, contador de no l
 * Criterio de aceptación: Solo el **especialista** puede **archivar**; el creador de una idea **ARCHIVADA** puede **solicitar reevaluación**: la idea **vuelve a la cola de la etapa de calificación** (VALIDADA_PUBLICA), **conservando el debate cerrado y la evaluación de la IA**, y se limpia la decisión final (nota, motivo y decisor) para decidir de nuevo; el creador es notificado cuando su solicitud se atiende y de nuevo al confirmarse la nueva decisión (RF-18).
 * Criterio de aceptación: Las ideas **ACEPTADA** y **RECHAZADA** **no admiten reevaluación** en el MVP (decisión reversible para el futuro); su ficha no ofrece esa acción.
 * Criterio de aceptación: En **Mis ideas** (RF-19) el creador ve el estado final de sus ideas y, en las archivadas, la acción de solicitar reevaluación.
+
+### 5.13 Conversación libre con el asistente
+
+**RF-30 — Conversación libre con el asistente**
+
+* Cuando un usuario con sesión activa abre la vista de conversación, el sistema debe abrir un diálogo con el asistente **fuera del flujo de captura**: sin preguntas fijas, sin campos y sin chips.
+* Criterio de aceptación: El usuario puede solicitar **sugerencias de ideas de innovación**, pedir ayuda para desarrollarlas o preguntar sobre el uso de la plataforma; el asistente debe responder en **lenguaje natural (español)**, enraizado en el contexto de empresa vigente (RF-22, caso 24) y en la conversación hasta el momento.
+* Criterio de aceptación: La conversación **no se persiste**: dura lo que la vista (cerrarla o recargarla la pierde) y no genera conversación de captura, idea ni borrador (D16).
+* Criterio de aceptación: Si el asistente está caído, el sistema debe notificarlo **sin perder la conversación** ya escrita y permitir reintentar (RNF-1, caso 32).
 
 ---
 
@@ -385,6 +400,8 @@ Notificaciones únicamente in-app, con punto de acceso visible, contador de no l
 | 29 | Reevaluación de una idea ACEPTADA o RECHAZADA | No existe la acción (fuera del MVP); solo las ARCHIVADAS pueden reevaluarse (RF-29). |
 | 30 | Reevaluación de una ARCHIVADA cuyo debate ya cerró | La idea vuelve a la cola de calificación conservando debate cerrado y evaluación de la IA; se limpia la decisión final previa y el especialista decide de nuevo (RF-29). |
 | 31 | Cambios de umbrales con ideas ya decididas | Solo afectan decisiones posteriores; las ideas en estado final no se recalculan (RF-28). |
+| 32 | Asistente caído en la conversación libre | El mensaje del usuario se conserva en la conversación con un aviso; el sistema permite reintentar la petición sin perder la conversación (RNF-1, RF-30). |
+| 33 | Contexto de empresa vacío en la conversación libre | El asistente opera sin contexto y no inventa datos de la empresa (caso 24, RF-22, RF-30). |
 
 ---
 
@@ -400,6 +417,7 @@ Notificaciones únicamente in-app, con punto de acceso visible, contador de no l
 8. Publicación externa (portales, boletines, etc.); "publicada" significa publicada dentro de la plataforma.
 9. Edición de ideas en VALIDADA_PUBLICA (no existe edición de una idea publicada; corresponde a fases futuras).
 10. Reintroducción del campo *Recursos estimados* (decisión D11: fuera del MVP, reversible en el futuro).
+11. **Persistencia de la conversación libre** con el asistente (memoria entre sesiones o entre visitas): la conversación dura solo lo que la vista (RF-30, D16).
 
 ---
 
@@ -419,10 +437,11 @@ Notificaciones únicamente in-app, con punto de acceso visible, contador de no l
 12. **Evaluación:** generada al cerrarse el debate sobre 5 criterios (1–10 + justificación; pendiente si la IA cae, con reintento); la idea vuelve a la cola de validación (etapa de calificación); el especialista puntúa (aceptando la de la IA o con la suya), el **promedio** muestra el resultado derivado en vivo, la decisión **coincide** con el promedio, se confirma con aviso y deja un único juicio final auditado; el creador es notificado.
 13. **Contexto de empresa:** plantilla descargable, edición en línea y subida de archivo; vacío detectado con aviso; inyectado en captura, título, mejoras, debate y evaluación.
 14. **Presentación:** tema claro/oscuro persistido, vista de ajustes, maquetación responsive.
-15. **Casos límite:** verificados 1, 2, 5, 6, 7, 13, 16, 17, 18, 20, 22, 26, 27, 28, 29, 30.
+15. **Casos límite:** verificados 1, 2, 5, 6, 7, 13, 16, 17, 18, 20, 22, 26, 27, 28, 29, 30, 32, 33.
 16. **Pruebas:** `pytest -q` pasa al completo (backend).
 17. **Conformidad:** estructura por features y capa compartida según Constitución; guías de Angular y Tailwind respetadas.
 18. **Estados finales:** aceptar/archivar/rechazar mueven la idea a su zona del catálogo; motivo obligatorio en rechazo y archivo; solo las ARCHIVADAS se reevalúan (vuelven a la cola conservando debate e IA).
+19. **Conversación libre:** todo usuario con sesión abre la vista y pide una sugerencia de idea, recibiendo una respuesta natural enraizada en la conversación y en el contexto; con la IA caída se avisa y se reintentan sin perder la conversación; no se persiste nada (no genera conversación de captura, idea ni borrador); los chips de la captura siguen ofreciéndose sin contexto de empresa (opciones genéricas razonables).
 
 ---
 
@@ -453,3 +472,4 @@ Notificaciones únicamente in-app, con punto de acceso visible, contador de no l
 | 21 | **Compactado del debate cerrado:** en la ficha, el debate cerrado muestra solo el resumen (o el aviso de que no hubo debate) y un enlace al chat completo en otra vista de solo lectura. | RF-24, §7 caso 18, 21 |
 | 22 | **Cierre del ciclo de captura (v2.3):** la retoma prioriza la conversación ACTIVA y, en su defecto, retoma la RESUMEN más reciente devolviendo el **resumen editable** (los campos ya capturados no se pierden); el **abandono explícito** (confirmación + aviso de pérdida) termina la conversación ACTIVA/RESUMEN/CONTINGENCIA sin guardar nada (sin borradores) y libera el límite de una conversación a la vez; es idempotente y solo afecta a la conversación del propio usuario. | RF-2, RF-6, §7 caso 7, plan D22 |
 | 23 | **Días de debate como configuración global (v2.4):** el ajuste de fecha límite idea por idea se sustituye por completo por un valor global administrable (entero 1–90, defecto 30, auditado: quién y cuándo); el deadline de un debate se fija al abrirlo con el valor vigente y no se recomputa (ni al cambiar la configuración, ni al reabrir); no hay migración de debates existentes. | RF-24, RNF-11, plan D23 |
+| 24 | **Conversación libre sin persistencia (v2.6):** la conversación libre con el asistente es una vista para todo usuario con sesión (fuera de la captura): no genera conversación de captura, idea ni borrador y dura solo lo que la vista; con la IA caída se avisa y permite reintentar sin perder la conversación. Los chips de la captura se siguen ofreciendo **sin contexto de empresa** (opciones genéricas y razonables enraizadas en lo ya capturado); el array vacío queda solo como degradación de último recurso (D7, RF-5, RF-30). | RF-30, RF-5, §7 casos 32–33 |

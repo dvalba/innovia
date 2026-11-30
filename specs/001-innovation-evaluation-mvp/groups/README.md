@@ -3,7 +3,8 @@
 Organización de las **57 tareas** del MVP v2.0 (G01–G16, todas completadas) más las **10 tareas
 de la ampliación de alcance v2.1** (G17–G18), las **5 tareas backend de la ampliación v2.2**
 (G19), las **3 tareas frontend/E2E de la v2.2** (G20), las **2 tareas de la corrección de
-captura v2.3** (G21) y las **2 tareas de la ampliación v2.4** (G22) en **22 grupos de
+captura v2.3** (G21), las **2 tareas de la ampliación v2.4** (G22) y las **2 tareas de la
+ampliación v2.6** (G23) en **23 grupos de
 desarrollo vertical**, cada uno con **máximo 5 tareas**, conectando el backend con su
 respectiva vista de frontend de extremo a extremo.
 
@@ -36,12 +37,14 @@ respectiva vista de frontend de extremo a extremo.
 | 20 | [`20-frontend-calificacion-zonas.md`](20-frontend-calificacion-zonas.md) | Ficha de calificación + decisión final en vivo + umbrales admin + catálogo 4 zonas + debate compactado + reevaluación + E2E v2.2 (FE) | T-084, T-085, T-086 | 3 | 3/3 | ✅ |
 | 21 | [`21-retoma-resumen-abandono-captura.md`](21-retoma-resumen-abandono-captura.md) | Corrección de captura v2.3: `POST /capture/abandon` + retoma RESUMEN con resumen editable (BE) + retoma/abandono en la UI (FE) | T-087, T-088 | 2 | 2/2 | ✅ |
 | 22 | [`22-dias-debate-config-global.md`](22-dias-debate-config-global.md) | Ampliación v2.4: días de debate como configuración global (`GET/PUT /admin/debate-days`) + deadline fijo al abrir (BE) + sección admin y retirada del ajuste inline (FE) | T-089, T-090 | 2 | 2/2 | ✅ |
+| 23 | [`23-conversacion-libre-y-chips-sin-contexto.md`](23-conversacion-libre-y-chips-sin-contexto.md) | Ampliación v2.6: conversación libre con el asistente (`POST /assistant/chat`, sin persistencia, 503 con reintento) + chips de captura sin contexto de empresa (BE) + vista `/asistente` y menú (FE) | T-091, T-092 | 2 | 2/2 | ✅ |
 
-**Total: 4+4+3+2+3+5+5+5+3+4+5+3+2+2+4+3+5+5+5+3+2+2 = 79 tareas** (57 del v2.0 + 10 de la ampliación
-v2.1 + 8 de la ampliación v2.2 + 2 de la corrección de captura v2.3 + 2 de la ampliación v2.4).
-✓ (una por grupo, sin huecos ni duplicados). **Progreso: 79/79 tareas del tablero implementadas**
-(G01 ✅ … G22 ✅ — ampliaciones y correcciones de alcance autorizadas por el propietario;
-90 tareas en total, T-001..T-090).
+**Total: 4+4+3+2+3+5+5+5+3+4+5+3+2+2+4+3+5+5+5+3+2+2+2 = 81 tareas** (57 del v2.0 + 10 de la ampliación
+v2.1 + 8 de la ampliación v2.2 + 2 de la corrección de captura v2.3 + 2 de la ampliación v2.4 + 2 de
+la ampliación v2.6).
+✓ (una por grupo, sin huecos ni duplicados). **Progreso: 81/81 tareas del tablero implementadas**
+(G01 ✅ … G23 ✅ — ampliaciones y correcciones de alcance autorizadas por el propietario;
+92 tareas en total, T-001..T-092).
 **MVP v2.0 cerrado**: `pytest -q` 468 verdes, `ruff check .` limpio, `ng build` verde.
 
 ## Criterio de la secuencia

@@ -161,8 +161,9 @@ def turn_options_prompt(
         captured (only the non-empty string fields are shown; structured fields
         never reach the model).
     When the company-context document is empty the `NO_CONTEXT_NOTICE` is
-    injected and the model must still answer strictly (the code degrades to no
-    chips, never breaks).
+    injected and the model proposes generic reasonable options grounded only on
+    the captured fields (v2.6); the code still degrades to no chips, never
+    breaks.
     The `JSON esperado: {"options` marker is the contract the test mock keys on.
     """
     label = FIELD_LABELS.get(current_field, current_field)
@@ -176,15 +177,17 @@ def turn_options_prompt(
         "Eres el asistente de Innov-IA en la captura asistida de una idea. En este "
         "turno se está preguntando por el campo indicado. Propón opciones rápidas "
         "que el proponente podría responder con un clic, basándote en el contexto "
-        "de la empresa y en lo ya capturado: NO inventes datos no apoyados. "
+        "de la empresa y en lo ya capturado; si el contexto de la empresa no está "
+        "definido, propone opciones genéricas y razonables para el campo, "
+        "coherentes con lo ya capturado: NO inventes datos no apoyados. "
         "Además, mejora y acorta la redacción de los campos de texto libre ya "
         "capturados, conservando su significado sin añadir datos nuevos.\n"
         f"{_company_context_block(company_context)}\n"
         f"Campo en curso: {label}.\n"
         f"Campos de texto libre ya capturados:\n{free_block}\n\n"
         "Reglas: las opciones son cadenas cortas (máximo 90 caracteres, sin punto "
-        "final, en español), únicas y no vacías; devuelve hasta 5, o un array vacío "
-        "si no puedes proponer ninguna con fundamento. `compact` contiene solo las "
+        "final, en español), únicas y no vacías; devuelve hasta 5, y un array vacío "
+        "solo cuando no exista ninguna opción razonable. `compact` contiene solo las "
         "claves de los campos de texto libre capturados, con su nueva redacción "
         "concisa (o la misma si no mejora); no incluyas campos que no hayan sido "
         "capturados.\n"
@@ -372,4 +375,41 @@ def evaluate_idea_prompt(idea_fields: dict, company_context: dict | None = None)
         "JSON esperado: un objeto con una clave por criterio, cada una con \"score\" "
         "(entero 1-10) y \"justification\" (texto no vacío). Ejemplo: "
         "{\"claridadDelProblema\": {\"score\": 8, \"justification\": \"…\"}, …}."
+    )
+
+
+def free_chat_prompt(
+    *, messages: list, company_context: dict | None = None
+) -> str:
+    """The free conversation with the assistant (RF-30, RF-22; v2.6, D16).
+
+    The user chats with the assistant OUTSIDE the capture flow: no fixed
+    questions, no fields and no chips. The model may suggest innovation ideas,
+    help to develop them or answer questions about how to use the platform.
+    The reply is a natural-language Spanish text (NOT JSON): it lands in the
+    view verbatim. `messages` are the conversation so far, first to last, each
+    with an `author` (`usuario`/`asistente`) and a `text` (already validated
+    by the code). `company_context` grounds the reply on the organization's
+    context (RF-22); an empty document degrades to the `NO_CONTEXT_NOTICE`
+    and the model must NOT invent company data (case 24 / case 33).
+    """
+    lines = [
+        f"- {'usuario' if str(message.get('author') or '').strip() == 'usuario' else 'asistente'}: "
+        f"{str(message.get('text') or '').strip()}"
+        for message in (messages or [])
+    ]
+    conversation = "\n".join(lines) or "(sin mensajes)"
+    return (
+        "Eres el asistente de Innov-IA en una conversación libre con un usuario, "
+        "fuera del flujo de captura: sin preguntas fijas, sin campos y sin chips. "
+        "Puedes sugerir ideas de innovación, ayudar a desarrollarlas y responder "
+        "preguntas sobre el uso de la plataforma. Responde en español, en "
+        "lenguaje natural, claro y conciso, encajando en la conversación hasta el "
+        "momento (no repitas lo ya dicho ni lo contradigas sin motivo). Usa el "
+        "contexto de la empresa como referencia solo si está definido; si no "
+        "está definido, NO inventes datos de la empresa y dilo con honestidad.\n"
+        f"{_company_context_block(company_context)}\n\n"
+        f"Conversación hasta ahora (del primero al último mensaje):\n{conversation}\n\n"
+        "Responde únicamente con el texto de tu intervención, sin etiquetas, "
+        "prefijos ni bloques de código."
     )
