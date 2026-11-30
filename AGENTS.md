@@ -6,6 +6,7 @@ Plataforma web inteligente para la captura, estructuración y evaluación automa
 
 ## Comandos
 
+* **Ambos (dev):** `./run.sh` desde la raíz (crea el entorno si falta; `BACKEND_PORT`/`FRONTEND_PORT` para cambiar puertos; `./run.sh backend|frontend` para uno solo)
 * **Backend:** `cd innov-ia/backend && uvicorn app.main:app --reload`
 * **Frontend:** `cd innov-ia/frontend && ng serve`
 * **Pruebas:** `pytest -q`

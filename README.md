@@ -37,6 +37,25 @@ docs/             constitution y guías técnicas (FastAPI, Angular, Tailwind)
   (captura asistida, mejoras, refinamiento). Login, usuarios, ideas manuales, validación y
   notificaciones funcionan sin él: el sistema degrada a manual cuando la IA no responde.
 
+## Arranque rápido (los dos servicios)
+
+Desde la raíz del repositorio:
+
+```bash
+./run.sh
+```
+
+Levanta el backend (`uvicorn --reload`, puerto 8000) y el frontend
+(`ng serve`, puerto 4200) a la vez. La primera vez crea `backend/.venv` e
+instala las dependencias, y corre `npm install` en `frontend/` si falta
+`node_modules`. Ctrl+C (o SIGTERM) detiene los dos, incluidos los procesos
+hijos (reloader de uvicorn y vite). Variantes:
+
+- Un solo servicio: `./run.sh backend` o `./run.sh frontend`.
+- Puertos alternativos: `BACKEND_PORT=8001 FRONTEND_PORT=4210 ./run.sh`.
+- El backend siempre se corre con `backend/` como directorio de trabajo:
+  sus stores JSON viven en `backend/data/` (ruta relativa).
+
 ## Arrancar el backend (puerto 8000)
 
 ```bash
@@ -67,7 +86,7 @@ ng serve
 ```
 
 La app queda en `http://localhost:4200`. El dev-server carga `ng serve` con el proxy
-(`proxy.conf.json`, declarado en `angular.json`) y reenvía todas las peticiones de la API
+(`proxy.conf.mjs`, declarado en `angular.json`) y reenvía todas las peticiones de la API
 (`/auth`, `/users`, `/ideas`, `/capture`, `/validation`, `/catalog`, `/notifications`,
 `/assistant`, `/health`) al backend en `http://localhost:8000`. Así el frontend usa URLs
 relativas y, en desarrollo, **los dos servicios quedan conectados sin CORS**.
