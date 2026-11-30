@@ -1,7 +1,10 @@
-"""Ollama client tests over a simulated HTTP server (T-059, plan §6.3).
+"""Model client tests over a simulated HTTP server (T-059, plan §6.3).
 
-Covers: ping OK; timeout with exactly one transparent retry; service error
-leading to contingency; and the uninterpretable-reply case (case 14).
+Covers, in the native Ollama dialect: ping OK; timeout with exactly one
+transparent retry; service error leading to contingency; and the
+uninterpretable-reply case (case 14). In the OpenAI-compatible dialect
+(base URL with a trailing `/v1`, e.g. vLLM): ping, generate and the same
+contingency behaviors.
 """
 
 import json
@@ -177,3 +180,81 @@ def test_unreachable_service_is_contingency() -> None:
     assert client.ping() is False
     with pytest.raises(AssistantUnavailable):
         client.generate("hola")
+
+
+# --- OpenAI-compatible dialect (base URL with a trailing `/v1`, e.g. vLLM) ---
+
+
+def test_openai_dialect_ping_ok_when_the_model_is_listed(server: str) -> None:
+    _Handler.behavior = staticmethod(
+        lambda path, body: (200, {"object": "list", "data": [{"id": "qwen-27b"}]})
+    )
+    client = OllamaClient(f"{server}/v1", "qwen-27b", timeout=2)
+    assert client.ping() is True
+
+
+def test_openai_dialect_ping_false_when_the_model_is_not_listed(server: str) -> None:
+    _Handler.behavior = staticmethod(
+        lambda path, body: (200, {"object": "list", "data": [{"id": "another-model"}]})
+    )
+    client = OllamaClient(f"{server}/v1", "qwen-27b", timeout=2)
+    assert client.ping() is False
+
+
+def test_openai_dialect_generate_returns_the_content_field(server: str) -> None:
+    captured: dict = {}
+
+    def behavior(path: str, body: bytes | None):
+        if path != "/v1/chat/completions":
+            return 200, {"object": "list", "data": []}
+        captured.update(json.loads(body))
+        return 200, {
+            "choices": [
+                {
+                    "message": {
+                        "role": "assistant",
+                        "reasoning": "razonamiento separado del contenido",
+                        "content": "Hola, título propuesto",
+                    },
+                    "finish_reason": "stop",
+                }
+            ]
+        }
+
+    _Handler.behavior = staticmethod(behavior)
+    client = OllamaClient(f"{server}/v1", "qwen-27b", timeout=2)
+    assert client.generate("hola") == "Hola, título propuesto"
+    assert captured["model"] == "qwen-27b"
+    assert captured["messages"] == [{"role": "user", "content": "hola"}]
+    assert captured["stream"] is False
+
+
+def test_openai_dialect_empty_content_is_an_uninterpretable_reply(server: str) -> None:
+    calls = {"n": 0}
+
+    def behavior(path: str, body: bytes | None):
+        if path == "/v1/chat/completions":
+            calls["n"] += 1
+            return 200, {"choices": [{"message": {"role": "assistant", "content": None}}]}
+        return 200, {"object": "list", "data": []}
+
+    _Handler.behavior = staticmethod(behavior)
+    client = OllamaClient(f"{server}/v1", "qwen-27b", timeout=2)
+    with pytest.raises(AssistantUnavailable):
+        client.generate("hola")
+    assert calls["n"] == 2  # the single transparent retry is exhausted before failing
+
+
+def test_openai_dialect_service_error_leads_to_contingency(server: str) -> None:
+    calls = {"n": 0}
+
+    def behavior(_path: str, _body: bytes | None):
+        calls["n"] += 1
+        return 502, None
+
+    _Handler.behavior = staticmethod(behavior)
+    client = OllamaClient(f"{server}/v1", "qwen-27b", timeout=2)
+    assert client.ping() is False
+    with pytest.raises(AssistantUnavailable):
+        client.generate("hola")
+    assert calls["n"] == 4  # two calls per public method, each with one retry
