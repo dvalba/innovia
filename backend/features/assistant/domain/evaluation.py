@@ -26,7 +26,7 @@ from shared.contracts.evaluation import (
     STATE_PENDING,
     STATE_SUSTITUIDA,
 )
-from shared.contracts.idea_ledger import STATE_VALIDADA_PUBLICA
+from shared.contracts.idea_ledger import IDEA_FIELDS, STATE_VALIDADA_PUBLICA
 from shared.exceptions.handlers import AssistantUnavailable
 
 
@@ -112,7 +112,10 @@ def generate_evaluation(
         persist({"evaluation": {"status": STATE_PENDING}})
         return STATE_PENDING
     try:
-        raw = assistant.generate(evaluate_idea_prompt(payload.get("fields") or {}, company_context))
+        # The 6 fields live FLAT on the idea payload (a `fields` key only exists
+        # on version payloads); project them exactly as the other AI call sites.
+        fields = {key: payload.get(key) for key in IDEA_FIELDS}
+        raw = assistant.generate(evaluate_idea_prompt(fields, company_context))
     except AssistantUnavailable:
         persist({"evaluation": {"status": STATE_PENDING}})
         return STATE_PENDING

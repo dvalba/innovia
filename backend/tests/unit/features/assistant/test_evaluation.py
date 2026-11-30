@@ -69,14 +69,18 @@ class FakeLedger:
 
 
 def _published_idea(idea_id: str = "idea_pub", evaluation: dict | None = None) -> dict:
+    # Mirrors the REAL `Idea.to_payload()` shape: the 6 fields live FLAT at the
+    # top level (a `fields` key only exists on version payloads, never on ideas).
     idea = {
         "id": idea_id,
         "state": "VALIDADA_PUBLICA",
         "publishedAt": "2026-01-01T00:00:00",
-        "fields": {"title": "Flujo digital", "proponent": {"name": "Ana", "area": "Compras",
-                                                           "contact": "a@x"},
-                   "description": "d", "problem": "p", "expectedBenefit": "b",
-                   "strategicAlignment": "s"},
+        "title": "Flujo digital",
+        "proponent": {"name": "Ana", "area": "Compras", "contact": "a@x"},
+        "description": "Digitaliza el flujo de compras",
+        "problem": "Aprobaciones manuales lentas",
+        "expectedBenefit": "Ahorro de horas por semana",
+        "strategicAlignment": "Digitalización interna",
     }
     if evaluation is not None:
         idea["evaluation"] = evaluation
@@ -151,6 +155,26 @@ def test_generation_writes_evaluation_and_snapshot() -> None:
     # The immutable snapshot mirrors the AI's judgment (RF-26).
     assert idea["aiEvaluation"] == idea["evaluation"]
     assert len(assistant.prompts) == 1
+
+
+def test_generation_prompt_carries_the_idea_fields() -> None:
+    # Regression: the 6 fields live FLAT on the idea payload; reading them
+    # through a non-existent nested `fields` key yields an empty prompt and the
+    # model scores an empty idea (1/10 on every criterion).
+    ledger = FakeLedger({"idea_pub": _published_idea()})
+    assistant = FakeAssistant()
+
+    generate_evaluation(ledger, assistant, idea_id="idea_pub",
+                        company_context=None, now="2026-01-01T00:00:00")
+
+    prompt = assistant.prompts[0]
+    assert "Flujo digital" in prompt                     # title
+    assert "Digitaliza el flujo de compras" in prompt    # description
+    assert "Aprobaciones manuales lentas" in prompt      # problem
+    assert "Ahorro de horas por semana" in prompt        # expectedBenefit
+    assert "Digitalización interna" in prompt            # strategicAlignment
+    assert "Ana (Compras)" in prompt                     # proponent (name/area)
+    assert "(vacío)" not in prompt                       # no field rendered empty
 
 
 def test_generation_down_keeps_the_idea_pending() -> None:
