@@ -12,6 +12,10 @@ Rules owned here:
 - Messages are only admitted while the debate is open; the deadline is
   enforced at read time (the first read after the deadline closes the debate
   exactly once — RF-24, case 18).
+- The administrator may, per debate: close it now, schedule a specific
+  closing day (overriding the deadline fixed at opening) and reopen a closed
+  one; the domain owns the shape of those mutations, the use cases own the
+  rules (only-open / only-closed guards, the reopen deadline rule).
 - The `@asistant` invocation, the assistant reply and the closure summary are
   AI operations (RF-25, RF-24); the domain only stores the assistant request
   as "pending" (retry at the next interaction, case 20) and the closure flag
@@ -148,8 +152,10 @@ class Debate:
 
     `deadline` is the end date (open when `now < deadline`); `closed` makes
     the closure definitive (once a debate closes it stays closed until the
-    administrator extends the deadline to a future date); `summary` is the
-    AI's closure summary, only when the debate had at least one message
+    administrator reopens it — the admin controls are closing now, scheduling
+    a specific closing day and reopening: see `close`/`set_deadline`/`reopen`);
+    `reopenedAt`/`reopenedBy` audit the last admin reopen (RNF-11); `summary`
+    is the AI's closure summary, only when the debate had at least one message
     (otherwise `None`, case 21 — the UI says "there was no debate").
     `pendingAssistant` holds an `@asistant` request the assistant could not
     process (assistant down, case 20); it is retried at the next interaction.
@@ -168,6 +174,8 @@ class Debate:
     closed: bool = False
     closedAt: str | None = None
     closedBy: str | None = None
+    reopenedAt: str | None = None
+    reopenedBy: str | None = None
     summary: str | None = None
     summaryAt: str | None = None
     pendingAssistant: dict | None = None
@@ -177,6 +185,8 @@ class Debate:
         if not str(self.ideaId).strip():
             raise DebateError("El id de la idea del debate es obligatorio.")
         self.deadline = _require_iso(self.deadline, "deadline")
+        if self.reopenedAt:
+            self.reopenedAt = _require_iso(self.reopenedAt, "reopenedAt")
         self.open = not self.closed
         self.messages = [
             message if isinstance(message, DebateMessage) else DebateMessage.from_payload(message)
@@ -206,13 +216,37 @@ class Debate:
         self.messages.append(message)
 
     def close(self, now: str, by_user: str | None = None) -> None:
-        """Closes the debate definitively, once (idempotent, RF-24)."""
+        """Closes the debate definitively, once (idempotent, RF-24).
+
+        `by_user` registers who closed it: `None` for the automatic closure at
+        the deadline, the administrator id for a manual "close now" (audit,
+        RNF-11).
+        """
         if self.closed:
             return
         self.closed = True
         self.open = False
         self.closedAt = now
         self.closedBy = by_user
+
+    def set_deadline(self, deadline: str) -> None:
+        """The administrator schedules a specific closing day for this debate:
+        the per-debate override of the deadline fixed at opening (it replaces
+        the stored deadline; a past one closes the debate at the next read)."""
+        self.deadline = _require_iso(deadline, "deadline")
+
+    def reopen(self, now: str, deadline: str, by_user: str | None = None) -> None:
+        """The administrator reopens a closed debate: the closure is undone
+        (the thread and the summary are kept), the audit fields of the close
+        are cleared and the reopen is stamped; the use case decides the new
+        deadline (kept when still in the future, re-fixed otherwise)."""
+        self.closed = False
+        self.open = True
+        self.closedAt = None
+        self.closedBy = None
+        self.reopenedAt = now
+        self.reopenedBy = by_user
+        self.deadline = _require_iso(deadline, "deadline")
 
     def set_summary(self, text: str, at: str) -> None:
         """Stores the AI closure summary (only when there was a debate, case 21)."""
@@ -230,6 +264,8 @@ class Debate:
             "closed": self.closed,
             "closedAt": self.closedAt,
             "closedBy": self.closedBy,
+            "reopenedAt": self.reopenedAt,
+            "reopenedBy": self.reopenedBy,
             "summary": self.summary,
             "summaryAt": self.summaryAt,
             "pendingAssistant": self.pendingAssistant,
@@ -253,6 +289,8 @@ class Debate:
             closed=bool(payload.get("closed", False)),
             closedAt=payload.get("closedAt"),
             closedBy=payload.get("closedBy"),
+            reopenedAt=payload.get("reopenedAt"),
+            reopenedBy=payload.get("reopenedBy"),
             summary=payload.get("summary"),
             summaryAt=payload.get("summaryAt"),
             pendingAssistant=payload.get("pendingAssistant"),

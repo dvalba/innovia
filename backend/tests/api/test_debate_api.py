@@ -148,6 +148,10 @@ def test_debate_endpoints_require_session_401(auth) -> None:
     assert anonymous.get(f"/catalog/{idea['id']}/debate").status_code == 401
     assert anonymous.post(f"/catalog/{idea['id']}/debate",
                           json={"text": "Hola"}).status_code == 401
+    assert anonymous.post(f"/catalog/{idea['id']}/debate/admin/close").status_code == 401
+    assert anonymous.put(f"/catalog/{idea['id']}/debate/admin/deadline",
+                         json={"deadline": "2026-12-31"}).status_code == 401
+    assert anonymous.post(f"/catalog/{idea['id']}/debate/admin/reopen").status_code == 401
 
 
 # -- reading the debate --------------------------------------------------------------
@@ -497,3 +501,166 @@ def test_a_debate_closed_without_messages_has_no_summary(auth, mock, debate_stor
 
 
 
+
+
+# -- administrator controls (product owner, RF-24) -----------------------------------
+
+
+def test_admin_closes_the_debate_now_and_the_pipeline_runs(auth, mock) -> None:
+    idea = _publish(auth)
+    _post(auth, idea["id"], "Apoyo total a la iniciativa.", user_id=OTHER)
+    mock.respond = lambda prompt: "Resumen del cierre manual."
+
+    response = auth.client(ADMIN).post(f"/catalog/{idea['id']}/debate/admin/close")
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["closed"] is True
+    assert body["open"] is False
+    assert body["closedBy"] == ADMIN  # the manual close is audited (RNF-11)
+    assert body["reopenedAt"] is None
+    assert body["summary"] == "Resumen del cierre manual."
+    # The closure pipeline ran: the summary prompt plus the AI evaluation (RF-26).
+    assert len(mock.prompts) == 2 and "comité de evaluación" in mock.prompts[1]
+
+    # The closure is definitive: the regular post is now a 409.
+    rejected = auth.client(PROPOSER).post(
+        f"/catalog/{idea['id']}/debate", json={"text": "¿Sigo participando?"},
+    )
+    assert rejected.status_code == 409
+    assert rejected.json()["error"]["code"] == "DEBATE_CLOSED"
+
+
+def test_admin_close_is_refused_when_already_closed(auth, debate_store) -> None:
+    idea = _publish(auth)
+    _force_deadline(debate_store, idea["id"], PAST_DEADLINE)
+    assert auth.client().get(f"/catalog/{idea['id']}/debate").json()["closed"] is True
+
+    response = auth.client(ADMIN).post(f"/catalog/{idea['id']}/debate/admin/close")
+    assert response.status_code == 409
+    assert response.json()["error"]["code"] == "DEBATE_CLOSED"
+
+
+def test_admin_close_of_an_unknown_idea_is_a_404(auth) -> None:
+    response = auth.client(ADMIN).post("/catalog/idea_inexistente/debate/admin/close")
+    assert response.status_code == 404
+    assert response.json()["error"]["code"] == "DEBATE_NOT_FOUND"
+
+
+def test_admin_debate_controls_require_the_admin_role(auth) -> None:
+    idea = _publish(auth)
+    for user in (PROPOSER, OTHER, SPECIALIST):
+        response = auth.client(user).post(f"/catalog/{idea['id']}/debate/admin/close")
+        assert response.status_code == 403
+        assert response.json()["error"]["code"] == "ROLE_NOT_ALLOWED"
+    response = auth.client(SPECIALIST).put(
+        f"/catalog/{idea['id']}/debate/admin/deadline", json={"deadline": "2026-12-31"},
+    )
+    assert response.status_code == 403
+    assert response.json()["error"]["code"] == "ROLE_NOT_ALLOWED"
+    response = auth.client(SPECIALIST).post(f"/catalog/{idea['id']}/debate/admin/reopen")
+    assert response.status_code == 403
+    assert response.json()["error"]["code"] == "ROLE_NOT_ALLOWED"
+
+
+def test_admin_schedules_a_specific_closing_day(auth, debate_store) -> None:
+    idea = _publish(auth)
+    original = auth.client().get(f"/catalog/{idea['id']}/debate").json()["deadline"]
+
+    response = auth.client(ADMIN).put(
+        f"/catalog/{idea['id']}/debate/admin/deadline", json={"deadline": "2026-12-31"},
+    )
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["deadline"] == "2026-12-31T23:59:59"  # the whole selected day stays usable
+    assert body["deadline"] != original
+    assert body["closed"] is False
+
+    reread = auth.client().get(f"/catalog/{idea['id']}/debate").json()
+    assert reread["deadline"] == "2026-12-31T23:59:59"
+
+
+def test_admin_closing_day_in_the_past_closes_at_the_next_read(auth, mock) -> None:
+    idea = _publish(auth)
+    _post(auth, idea["id"], "Un mensaje antes del cierre.")
+    mock.respond = lambda prompt: "Resumen del cierre anticipado."
+
+    response = auth.client(ADMIN).put(
+        f"/catalog/{idea['id']}/debate/admin/deadline", json={"deadline": PAST_DEADLINE},
+    )
+    assert response.status_code == 200
+    assert response.json()["closed"] is False
+
+    body = auth.client().get(f"/catalog/{idea['id']}/debate").json()
+    assert body["closed"] is True
+    assert body["closedBy"] is None  # the closure is the regular deadline one
+    assert body["summary"] == "Resumen del cierre anticipado."
+
+
+def test_admin_closing_day_requires_a_valid_date(auth) -> None:
+    idea = _publish(auth)
+    response = auth.client(ADMIN).put(
+        f"/catalog/{idea['id']}/debate/admin/deadline", json={"deadline": "no es una fecha"},
+    )
+    assert response.status_code == 422
+    error = response.json()["error"]
+    assert error["code"] == "DEBATE_DEADLINE_INVALID"
+    assert error["message"] == "La fecha de cierre del debate no es válida."
+
+
+def test_admin_closing_day_refuses_a_closed_debate(auth, debate_store) -> None:
+    idea = _publish(auth)
+    _force_deadline(debate_store, idea["id"], PAST_DEADLINE)
+    auth.client().get(f"/catalog/{idea['id']}/debate")  # closes it at the deadline
+
+    response = auth.client(ADMIN).put(
+        f"/catalog/{idea['id']}/debate/admin/deadline", json={"deadline": "2026-12-31"},
+    )
+    assert response.status_code == 409
+    assert response.json()["error"]["code"] == "DEBATE_CLOSED"
+
+
+def test_admin_reopens_a_debate_closed_by_the_deadline(auth, mock, debate_store) -> None:
+    idea = _publish(auth)
+    _post(auth, idea["id"], "Última palabra antes del cierre.")
+    mock.respond = lambda prompt: "Resumen del cierre por fecha."
+    _force_deadline(debate_store, idea["id"], PAST_DEADLINE)
+    assert auth.client().get(f"/catalog/{idea['id']}/debate").json()["closed"] is True
+
+    response = auth.client(ADMIN).post(f"/catalog/{idea['id']}/debate/admin/reopen")
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["closed"] is False
+    assert body["open"] is True
+    assert body["closedAt"] is None
+    assert body["closedBy"] is None
+    assert body["reopenedBy"] == ADMIN
+    assert body["reopenedAt"]
+    # The stored deadline was in the past: it is re-fixed from now with the
+    # global debate-days in force (the default 30 when none was configured).
+    assert datetime.fromisoformat(body["deadline"]) > datetime.now()
+    # The thread and the summary survive the reopen.
+    assert len(body["messages"]) == 1
+    assert body["summary"] == "Resumen del cierre por fecha."
+
+    # And the debate accepts messages again.
+    posted = auth.client(OTHER).post(
+        f"/catalog/{idea['id']}/debate", json={"text": "De vuelta al debate."},
+    )
+    assert posted.status_code == 201, posted.text
+
+
+def test_admin_reopen_keeps_the_deadline_when_still_ahead(auth) -> None:
+    idea = _publish(auth)
+    original = auth.client().get(f"/catalog/{idea['id']}/debate").json()["deadline"]
+
+    assert auth.client(ADMIN).post(f"/catalog/{idea['id']}/debate/admin/close").status_code == 200
+    reopened = auth.client(ADMIN).post(f"/catalog/{idea['id']}/debate/admin/reopen").json()
+    assert reopened["closed"] is False
+    assert reopened["deadline"] == original  # the debate returns to its schedule
+
+
+def test_admin_reopen_refuses_an_open_debate(auth) -> None:
+    idea = _publish(auth)
+    response = auth.client(ADMIN).post(f"/catalog/{idea['id']}/debate/admin/reopen")
+    assert response.status_code == 409
+    assert response.json()["error"]["code"] == "DEBATE_OPEN"

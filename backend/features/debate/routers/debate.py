@@ -16,8 +16,26 @@ Endpoints, all guarded to an active session (401 without one):
                                          400 when the provided link is dangling
 
 The deadline of a debate is fixed at opening from the global debate-days
-setting (RF-24, v2.4, T-089) and can no longer be adjusted per idea: the
-`PUT /admin/ideas/{idea_id}/debate/deadline` endpoint was removed.
+setting (RF-24, v2.4, T-089); the v2.3 per-idea duration adjustment
+(`PUT /admin/ideas/{idea_id}/debate/deadline`) is gone, but the administrator
+keeps explicit per-debate controls (product owner, RF-24) — all 403 for the
+other roles:
+   POST /catalog/{idea_id}/debate/admin/close     -> 200 the closed debate
+                                                     (the closure pipeline runs:
+                                                     summary + AI evaluation),
+                                                     409 when already closed
+   PUT  /catalog/{idea_id}/debate/admin/deadline  -> 200 the debate with the
+                                                     scheduled closing day
+                                                     (`deadline`, date-only
+                                                     `YYYY-MM-DD` or ISO;
+                                                     end of the selected day),
+                                                     409 on a closed debate,
+                                                     422 on a malformed date
+   POST /catalog/{idea_id}/debate/admin/reopen    -> 200 the reopened debate
+                                                     (the deadline is kept when
+                                                     still ahead, re-fixed from
+                                                     now with the global days
+                                                     otherwise), 409 when open
 
 The AI pieces (the `@asistant` reply, the closure summary, the closure
 evaluation) and the company context / idea fields are read at request time
@@ -34,19 +52,29 @@ from pydantic import BaseModel
 from app.deps import (
     AssistantClientDep,
     CalibrationEmitterDep,
+    DebateDaysStoreDep,
     DebateStoreDep,
     IdeaLedgerDep,
     OrgStoreDep,
     SessionDep,
     UserDirectoryDep,
+    role_dependency,
 )
 from features.debate.use_cases.assist import make_evaluate, make_summarize
+from features.debate.use_cases.debate_days import get_debate_days
+from features.debate.use_cases.manage_debate import (
+    admin_close_debate,
+    admin_reopen_debate,
+    admin_set_deadline,
+)
 from features.debate.use_cases.post_debate import post_debate_message
 from features.debate.use_cases.read_debate import read_debate
 from features.org.use_cases.get_context import get_context
 from shared.contracts.user_directory import UserDirectory
 
 debate_router = APIRouter(tags=["debate"])
+
+AdminDep = role_dependency("admin")
 
 
 class DebateMessageRequest(BaseModel):
@@ -56,6 +84,14 @@ class DebateMessageRequest(BaseModel):
 
     text: str = ""
     linkedMessageId: str | None = None
+
+
+class DebateDeadlineRequest(BaseModel):
+    """The administrator's closing day (kept loose so the domain decides what
+    is a valid date: a blank or malformed one is a 422 `DEBATE_DEADLINE_INVALID`,
+    not a FastAPI 422)."""
+
+    deadline: str = ""
 
 
 def _author_name(directory: UserDirectory, session) -> str:
@@ -118,4 +154,47 @@ def post_debate_endpoint(idea_id: str, payload: DebateMessageRequest, session: S
         evaluate=make_evaluate(assistant, ledger, context, idea_id,
                                on_generated=calibration),
         now=_now(),
+    )
+
+
+@debate_router.post("/catalog/{idea_id}/debate/admin/close")
+def admin_close_debate_endpoint(idea_id: str, session: AdminDep, store: DebateStoreDep,
+                                ledger: IdeaLedgerDep, assistant: AssistantClientDep,
+                                org_store: OrgStoreDep, calibration: CalibrationEmitterDep) -> dict:
+    """The administrator closes the debate now: the closure pipeline (summary +
+    AI evaluation) runs exactly as at the deadline, with `closedBy` auditing
+    the manual close (RNF-11)."""
+    idea_payload = ledger.get(idea_id) or {}
+    context = get_context(org_store)
+    return admin_close_debate(
+        store,
+        idea_id=idea_id,
+        now=_now(),
+        actor_id=session.user_id,
+        summarize=make_summarize(assistant, idea_payload, context),
+        evaluate=make_evaluate(assistant, ledger, context, idea_id,
+                               on_generated=calibration),
+    )
+
+
+@debate_router.put("/catalog/{idea_id}/debate/admin/deadline")
+def admin_set_deadline_endpoint(idea_id: str, payload: DebateDeadlineRequest,
+                                session: AdminDep, store: DebateStoreDep) -> dict:
+    """The administrator schedules a specific closing day for the debate
+    (date-only or ISO; a past date closes it at the next read)."""
+    return admin_set_deadline(store, idea_id=idea_id, deadline=payload.deadline)
+
+
+@debate_router.post("/catalog/{idea_id}/debate/admin/reopen")
+def admin_reopen_debate_endpoint(idea_id: str, session: AdminDep, store: DebateStoreDep,
+                                 days_store: DebateDaysStoreDep) -> dict:
+    """The administrator reopens a closed debate: the deadline is kept when
+    still ahead, re-fixed from now with the global debate-days otherwise."""
+    days = get_debate_days(days_store)
+    return admin_reopen_debate(
+        store,
+        idea_id=idea_id,
+        now=_now(),
+        actor_id=session.user_id,
+        debate_days=int(days.get("debateDays", 30)),
     )
