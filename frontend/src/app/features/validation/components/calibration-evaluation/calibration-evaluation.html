@@ -246,38 +246,51 @@
           Sustituir con mi propia evaluación
         </h3>
         <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">
-          Los 5 criterios con score de 1 a 10 y una justificación cada uno. El
-          promedio y su zona se calculan en vivo.
+          Mueve las 5 barras para puntuar cada criterio de 1 a 10 y escribe una
+          justificación por criterio. El promedio y el resultado previsto se
+          actualizan en vivo, sobre las barras.
         </p>
       </div>
+
+      <!-- Resultado previsto en tiempo real (banda + escala, idem umbrales) -->
+      <div class="space-y-2 rounded-lg border border-slate-200 bg-slate-50 p-3 dark:border-slate-700 dark:bg-slate-800/50">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <span class="text-sm font-medium text-slate-600 dark:text-slate-400">
+            Resultado previsto
+          </span>
+          <span class="text-base font-bold" [class]="claseBanda(bandaBorrador())">
+            {{ BANDA_LABEL[bandaBorrador() ?? 'ACEPTADA'] }}
+          </span>
+        </div>
+        <app-band-scale [promedio]="promedioBorrador()" />
+      </div>
+
       <div class="space-y-3">
         @for (c of criterios(); track c.clave) {
           @let i = $index;
           <div class="rounded-lg border border-slate-100 bg-slate-50 px-4 py-3 dark:border-slate-800 dark:bg-slate-800/50">
-            <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
+            <div class="flex flex-wrap items-center justify-between gap-2">
               <label
                 [for]="'score-' + ideaId() + '-' + c.clave"
                 class="text-sm font-medium text-slate-900 dark:text-slate-100"
               >
                 {{ c.etiqueta }}
               </label>
-              <div class="flex items-center gap-1.5">
-                <input
-                  [id]="'score-' + ideaId() + '-' + c.clave"
-                  [type]="'number'"
-                  [min]="1"
-                  [max]="10"
-                  [step]="'1'"
-                  [value]="c.score || ''"
-                  (input)="setScore(i, $any($event.target).value)"
-                  class="w-16 rounded-lg border border-slate-300 bg-white px-2 py-1 text-sm text-slate-900 outline-none focus:border-indigo-400 focus:ring-2 focus:ring-indigo-200 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100 dark:focus:border-indigo-500/60 dark:focus:ring-indigo-500/30"
-                />
-                <span class="text-xs text-slate-500 dark:text-slate-400">/10</span>
-              </div>
+              <span class="rounded-full bg-indigo-50 px-2.5 py-0.5 text-sm font-semibold tabular-nums text-indigo-700 dark:bg-indigo-500/10 dark:text-indigo-300">
+                {{ c.score }}/10
+              </span>
             </div>
-            <div class="h-1.5 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-700" aria-hidden="true">
-              <div class="h-full rounded-full bg-indigo-500" [style.width.%]="anchoBar(c.score)"></div>
-            </div>
+            <input
+              [id]="'score-' + ideaId() + '-' + c.clave"
+              type="range"
+              [min]="1"
+              [max]="10"
+              [step]="'1'"
+              [value]="c.score || 1"
+              (input)="setScore(i, $any($event.target).value)"
+              aria-label="{{ c.etiqueta }}: puntuación de 1 a 10"
+              class="mt-3 w-full cursor-pointer accent-indigo-600"
+            />
             <label
               [for]="'just-' + ideaId() + '-' + c.clave"
               class="mt-3 mb-1 block text-xs font-medium text-slate-600 dark:text-slate-400"
@@ -295,17 +308,6 @@
           </div>
         }
       </div>
-      @if (promedioBorrador() != null) {
-        <div class="space-y-2">
-          <app-band-scale [promedio]="promedioBorrador()" />
-          <p class="text-sm text-slate-600 dark:text-slate-400">
-            Zona resultante:
-            <span class="font-medium text-slate-900 dark:text-slate-100">
-              {{ BANDA_LABEL[bandaBorrador() ?? 'ACEPTADA'] }}
-            </span>
-          </p>
-        </div>
-      }
       <div class="flex flex-wrap gap-2">
         <button
           type="submit"

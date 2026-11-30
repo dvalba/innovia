@@ -119,11 +119,20 @@
               Solicitud de publicación enviada el {{ formatearDia(i.requestDate) }}.
             </p>
           } @else if (validada()) {
-            <p
-              class="shrink-0 rounded-lg bg-emerald-50 px-4 py-2 text-sm text-emerald-700 ring-1 ring-emerald-200 dark:bg-emerald-500/15 dark:text-emerald-300 dark:ring-emerald-500/30"
-            >
-              Publicada el {{ formatearFecha(i.publishedAt) }}.
-            </p>
+            <div class="flex shrink-0 flex-col items-stretch gap-2 sm:items-end">
+              <p
+                class="rounded-lg bg-emerald-50 px-4 py-2 text-sm text-emerald-700 ring-1 ring-emerald-200 dark:bg-emerald-500/15 dark:text-emerald-300 dark:ring-emerald-500/30"
+              >
+                Publicada el {{ formatearFecha(i.publishedAt) }}.
+              </p>
+              <a
+                [routerLink]="['/catalogo/publico', ideaId]"
+                class="inline-flex items-center justify-center gap-1.5 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-300"
+              >
+                Ver el debate público
+                <span aria-hidden="true">→</span>
+              </a>
+            </div>
           } @else if (archivada()) {
             <div class="flex shrink-0 flex-col items-stretch gap-2 sm:items-end">
               <button

@@ -1,5 +1,5 @@
 import { Component, inject, signal } from '@angular/core';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { BadgeState } from '../../../../shared/components/badge-state/badge-state';
 import { ConfirmDialog } from '../../../../shared/components/confirm-dialog/confirm-dialog';
 import { MyIdeasService } from '../../services/my-ideas.service';
@@ -35,7 +35,7 @@ import { Idea, IdeaFields, IdeaVersion } from '../../../../shared/types/models';
  */
 @Component({
   selector: 'app-idea-detail',
-  imports: [BadgeState, ConfirmDialog, FieldEditor, ImprovePanel, RefineView, RejectNote],
+  imports: [BadgeState, ConfirmDialog, FieldEditor, ImprovePanel, RefineView, RejectNote, RouterLink],
   templateUrl: './detail.html',
 })
 export class IdeaDetail {

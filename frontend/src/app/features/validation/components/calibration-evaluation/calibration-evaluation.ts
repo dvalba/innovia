@@ -15,7 +15,11 @@ import {
   evaluacionEstadoLabel,
 } from '../../../../shared/utils/evaluation';
 import { formatearFecha } from '../../../../shared/utils/format';
-import { CriterioEvaluacion, Evaluacion } from '../../../../shared/types/models';
+import {
+  CriterioEvaluacion,
+  DecisionOutcome,
+  Evaluacion,
+} from '../../../../shared/types/models';
 
 /** One editable row of the replacement form (the 5 fixed criteria, RF-26). */
 interface CriterioForm {
@@ -131,6 +135,20 @@ export class CalibrationEvaluation {
   /** The width (0-100%) of a score volume bar. */
   protected anchoBar(score: number): number {
     return Math.min(Math.max(score, 0), SCORE_MAX) * 10;
+  }
+
+  /** Tailwind text color of a result band, for the live preview banner. */
+  protected claseBanda(outcome: DecisionOutcome | null): string {
+    switch (outcome) {
+      case 'RECHAZADA':
+        return 'text-red-700 dark:text-red-300';
+      case 'ARCHIVADA':
+        return 'text-slate-700 dark:text-slate-300';
+      case 'ACEPTADA':
+        return 'text-emerald-700 dark:text-emerald-300';
+      default:
+        return 'text-slate-500 dark:text-slate-400';
+    }
   }
 
   private nuevoFormulario(): CriterioForm[] {

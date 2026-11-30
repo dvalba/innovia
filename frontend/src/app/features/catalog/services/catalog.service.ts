@@ -1,6 +1,7 @@
 import { HttpClient, HttpResourceRef, httpResource } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
+import { InvalidationService } from '../../../shared/services/invalidation.service';
 import {
   CatalogoZonas,
   CriterioEvaluacion,
@@ -22,6 +23,11 @@ import {
  * self-contained public detail — kept here so the catalog feature imports no
  * other feature (RNF-2). Errors are rethrown so the screens surface the
  * backend message (RNF-3).
+ *
+ * Every read tracks its scope's version in the shared {@link InvalidationService}
+ * and every mutation invalidates the affected scopes after success, so the
+ * catalog, the per-idea detail/debate and the other open tabs stay fresh
+ * without a page reload.
  */
 /** `POST /catalog/{id}/debate` payload (RF-25): the posted message, the
  * assistant's reply (when a valid `@asistant` invocation) and the debate. */
@@ -34,30 +40,43 @@ export interface ResultadoDebate {
 @Injectable({ providedIn: 'root' })
 export class CatalogService {
   private readonly http = inject(HttpClient);
+  private readonly invalidacion = inject(InvalidationService);
 
   /**
    * GET /catalog/public — the four zones (RF-20) as a name -> compact-items map.
    * Read without `?zone=` so one request feeds every tab; the per-zone form
-   * (`?zone=…`) is still served by the backend (T-083) for direct use.
+   * (`?zone=…`) is still served by the backend (T-083) for direct use. The
+   * version read makes it re-fire whenever the `catalogo` scope is invalidated.
    */
-  readonly catalogoZonas = httpResource<CatalogoZonas>(() => '/catalog/public');
+  readonly catalogoZonas = httpResource<CatalogoZonas>(() => {
+    this.invalidacion.version(InvalidationService.SCOPE.catalogo);
+    return '/catalog/public';
+  });
 
   /**
    * Builds a reactive `GET /catalog/{id}` resource for a given idea (RF-23:
    * 6 fields + evaluations). Used by the detail page, which reads its `:id`
-   * once from the route; 404 for unknown/unpublished ids.
+   * once from the route; 404 for unknown/unpublished ids. Re-fires when the
+   * idea's `detalle` scope is invalidated.
    */
   detallePublico(ideaId: string): HttpResourceRef<IdeaDetallePublica | undefined> {
-    return httpResource<IdeaDetallePublica>(() => `/catalog/${ideaId}`);
+    return httpResource<IdeaDetallePublica>(() => {
+      this.invalidacion.version(InvalidationService.SCOPE.detalle(ideaId));
+      return `/catalog/${ideaId}`;
+    });
   }
 
   /**
    * Builds a reactive `GET /catalog/{id}/debate` resource (RF-24). Used by the
    * detail page; the first read at/after the deadline closes the debate,
-   * generates the summary and retries a pending `@asistant` request.
+   * generates the summary and retries a pending `@asistant` request. Re-fires
+   * when the idea's `debate` scope is invalidated.
    */
   debateDe(ideaId: string): HttpResourceRef<Debate | undefined> {
-    return httpResource<Debate>(() => `/catalog/${ideaId}/debate`);
+    return httpResource<Debate>(() => {
+      this.invalidacion.version(InvalidationService.SCOPE.debate(ideaId));
+      return `/catalog/${ideaId}/debate`;
+    });
   }
 
   /**
@@ -72,7 +91,10 @@ export class CatalogService {
   ): Promise<ResultadoDebate> {
     return firstValueFrom(
       this.http.post<ResultadoDebate>(`/catalog/${ideaId}/debate`, { text, linkedMessageId }),
-    );
+    ).then((resultado) => {
+      this.invalidacion.invalidar(InvalidationService.SCOPE.debate(ideaId));
+      return resultado;
+    });
   }
 
   /**
@@ -81,7 +103,16 @@ export class CatalogService {
    * evaluation yet (case 22). Returns the updated idea payload.
    */
   aceptarEvaluacion(ideaId: string): Promise<Idea> {
-    return firstValueFrom(this.http.post<Idea>(`/validation/${ideaId}/evaluation/accept`, {}));
+    return firstValueFrom(this.http.post<Idea>(`/validation/${ideaId}/evaluation/accept`, {})).then(
+      (idea) => {
+        this.invalidacion.invalidar(
+          InvalidationService.SCOPE.detalle(ideaId),
+          InvalidationService.SCOPE.miDetalle(ideaId),
+          InvalidationService.SCOPE.cola,
+        );
+        return idea;
+      },
+    );
   }
 
   /**
@@ -90,7 +121,16 @@ export class CatalogService {
    * not exactly the 5 fixed ones. Returns the updated idea payload.
    */
   sustituirEvaluacion(ideaId: string, criteria: CriterioEvaluacion[]): Promise<Idea> {
-    return firstValueFrom(this.http.post<Idea>(`/validation/${ideaId}/evaluation`, { criteria }));
+    return firstValueFrom(this.http.post<Idea>(`/validation/${ideaId}/evaluation`, { criteria })).then(
+      (idea) => {
+        this.invalidacion.invalidar(
+          InvalidationService.SCOPE.detalle(ideaId),
+          InvalidationService.SCOPE.miDetalle(ideaId),
+          InvalidationService.SCOPE.cola,
+        );
+        return idea;
+      },
+    );
   }
 
   /**
@@ -99,7 +139,17 @@ export class CatalogService {
    * it is already closed, 403 for the other roles. Returns the debate payload.
    */
   cerrarDebate(ideaId: string): Promise<Debate> {
-    return firstValueFrom(this.http.post<Debate>(`/catalog/${ideaId}/debate/admin/close`, {}));
+    return firstValueFrom(this.http.post<Debate>(`/catalog/${ideaId}/debate/admin/close`, {})).then(
+      (debate) => {
+        this.invalidacion.invalidar(
+          InvalidationService.SCOPE.debate(ideaId),
+          InvalidationService.SCOPE.detalle(ideaId),
+          InvalidationService.SCOPE.miDetalle(ideaId),
+          InvalidationService.SCOPE.cola,
+        );
+        return debate;
+      },
+    );
   }
 
   /**
@@ -111,7 +161,10 @@ export class CatalogService {
   programarCierre(ideaId: string, deadline: string): Promise<Debate> {
     return firstValueFrom(
       this.http.put<Debate>(`/catalog/${ideaId}/debate/admin/deadline`, { deadline }),
-    );
+    ).then((debate) => {
+      this.invalidacion.invalidar(InvalidationService.SCOPE.debate(ideaId));
+      return debate;
+    });
   }
 
   /**
@@ -121,6 +174,11 @@ export class CatalogService {
    * Returns the debate payload.
    */
   reabrirDebate(ideaId: string): Promise<Debate> {
-    return firstValueFrom(this.http.post<Debate>(`/catalog/${ideaId}/debate/admin/reopen`, {}));
+    return firstValueFrom(this.http.post<Debate>(`/catalog/${ideaId}/debate/admin/reopen`, {})).then(
+      (debate) => {
+        this.invalidacion.invalidar(InvalidationService.SCOPE.debate(ideaId));
+        return debate;
+      },
+    );
   }
 }

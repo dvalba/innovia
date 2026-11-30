@@ -1,6 +1,7 @@
 import { HttpClient, httpResource } from '@angular/common/http';
 import { Injectable, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
+import { InvalidationService } from '../../../shared/services/invalidation.service';
 import {
   CriterioEvaluacion,
   Decision,
@@ -32,10 +33,15 @@ export interface ResultadoDecision {
  * contracts — it never changes them. Errors are rethrown so the screen
  * surfaces the backend message (RNF-3); the backend stays the authority for
  * every rule (403/400/409/422).
+ *
+ * The queue read tracks the shared `cola` scope and every mutation invalidates
+ * the affected scopes after success, so the queue, the public catalog, the
+ * "Mis ideas" list and the other open tabs stay fresh without a page reload.
  */
 @Injectable({ providedIn: 'root' })
 export class ValidationService {
   private readonly http = inject(HttpClient);
+  private readonly invalidacion = inject(InvalidationService);
 
   /** The active queue stage (v2.2: `publicacion` | `calibracion`). */
   readonly etapa = signal<QueueStage>('publicacion');
@@ -43,11 +49,13 @@ export class ValidationService {
   /**
    * GET /validation/queue?stage=… — the stage's ideas (RF-14 v2.2):
    * `SOLICITANDO_PUBLICACION` for publication, the calibration queue for
-   * calibration. Refires whenever `etapa` changes.
+   * calibration. Refires whenever `etapa` changes or the `cola` scope is
+   * invalidated.
    */
-  readonly cola = httpResource<IdeaCola[]>(
-    () => `/validation/queue?stage=${this.etapa()}`,
-  );
+  readonly cola = httpResource<IdeaCola[]>(() => {
+    this.invalidacion.version(InvalidationService.SCOPE.cola);
+    return `/validation/queue?stage=${this.etapa()}`;
+  });
 
   /** Switches the active queue stage (the resource refires). */
   cambiarEtapa(stage: QueueStage): void {
@@ -56,7 +64,17 @@ export class ValidationService {
 
   /** POST /validation/{id}/approve — publish (VALIDADA_PUBLICA, rastro + `IDEA_PUBLISHED`). */
   aprobar(ideaId: string): Promise<Idea> {
-    return firstValueFrom(this.http.post<Idea>(`/validation/${ideaId}/approve`, {}));
+    return firstValueFrom(this.http.post<Idea>(`/validation/${ideaId}/approve`, {})).then((idea) => {
+      this.invalidacion.invalidar(
+        InvalidationService.SCOPE.catalogo,
+        InvalidationService.SCOPE.cola,
+        InvalidationService.SCOPE.miLista,
+        InvalidationService.SCOPE.miDetalle(ideaId),
+        InvalidationService.SCOPE.detalle(ideaId),
+        InvalidationService.SCOPE.debate(ideaId),
+      );
+      return idea;
+    });
   }
 
   /**
@@ -64,7 +82,18 @@ export class ValidationService {
    * expert comment (case 13: the backend 400s a blank comment).
    */
   rechazar(ideaId: string, comment: string): Promise<Idea> {
-    return firstValueFrom(this.http.post<Idea>(`/validation/${ideaId}/reject`, { comment }));
+    return firstValueFrom(this.http.post<Idea>(`/validation/${ideaId}/reject`, { comment })).then(
+      (idea) => {
+        this.invalidacion.invalidar(
+          InvalidationService.SCOPE.catalogo,
+          InvalidationService.SCOPE.cola,
+          InvalidationService.SCOPE.miLista,
+          InvalidationService.SCOPE.miDetalle(ideaId),
+          InvalidationService.SCOPE.detalle(ideaId),
+        );
+        return idea;
+      },
+    );
   }
 
   /**
@@ -72,7 +101,16 @@ export class ValidationService {
    * final judgment (status `ACEPTADA`, audited; 409 when it does not exist).
    */
   aceptarEvaluacion(ideaId: string): Promise<Idea> {
-    return firstValueFrom(this.http.post<Idea>(`/validation/${ideaId}/evaluation/accept`, {}));
+    return firstValueFrom(this.http.post<Idea>(`/validation/${ideaId}/evaluation/accept`, {})).then(
+      (idea) => {
+        this.invalidacion.invalidar(
+          InvalidationService.SCOPE.detalle(ideaId),
+          InvalidationService.SCOPE.miDetalle(ideaId),
+          InvalidationService.SCOPE.cola,
+        );
+        return idea;
+      },
+    );
   }
 
   /**
@@ -82,7 +120,16 @@ export class ValidationService {
    * out of 1-10, RNF-5). No state guard (case 23).
    */
   sustituirEvaluacion(ideaId: string, criteria: CriterioEvaluacion[]): Promise<Idea> {
-    return firstValueFrom(this.http.post<Idea>(`/validation/${ideaId}/evaluation`, { criteria }));
+    return firstValueFrom(this.http.post<Idea>(`/validation/${ideaId}/evaluation`, { criteria })).then(
+      (idea) => {
+        this.invalidacion.invalidar(
+          InvalidationService.SCOPE.detalle(ideaId),
+          InvalidationService.SCOPE.miDetalle(ideaId),
+          InvalidationService.SCOPE.cola,
+        );
+        return idea;
+      },
+    );
   }
 
   /**
@@ -101,6 +148,15 @@ export class ValidationService {
         outcome,
         reason,
       }),
-    );
+    ).then((resultado) => {
+      this.invalidacion.invalidar(
+        InvalidationService.SCOPE.catalogo,
+        InvalidationService.SCOPE.cola,
+        InvalidationService.SCOPE.miLista,
+        InvalidationService.SCOPE.miDetalle(ideaId),
+        InvalidationService.SCOPE.detalle(ideaId),
+      );
+      return resultado;
+    });
   }
 }

@@ -1,7 +1,13 @@
-import { Component, inject, input, output, signal } from '@angular/core';
+import { Component, computed, inject, input, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { CatalogService } from '../../services/catalog.service';
+import { BandScale } from '../../../../shared/components/band-scale/band-scale';
 import { errorMessage } from '../../../../shared/interceptors/error.interceptor';
+import {
+  BANDA_LABEL,
+  bandaDe,
+  promedioDe,
+} from '../../../../shared/utils/decision';
 import { formatearFecha } from '../../../../shared/utils/format';
 import {
   CRITERIOS_EVALUACION,
@@ -9,7 +15,12 @@ import {
   CriterioClave,
   evaluacionEstadoLabel,
 } from '../../../../shared/utils/evaluation';
-import { CriterioEvaluacion, Evaluacion, EvaluacionEstado } from '../../../../shared/types/models';
+import {
+  CriterioEvaluacion,
+  DecisionOutcome,
+  Evaluacion,
+  EvaluacionEstado,
+} from '../../../../shared/types/models';
 
 /** One editable row of the replacement form (the 5 fixed criteria, RF-26). */
 interface CriterioForm {
@@ -42,7 +53,7 @@ const SCORE_MAX = 10;
  */
 @Component({
   selector: 'app-evaluation-panel',
-  imports: [FormsModule],
+  imports: [BandScale, FormsModule],
   templateUrl: './evaluation-panel.html',
 })
 export class EvaluationPanel {
@@ -74,6 +85,7 @@ export class EvaluationPanel {
 
   protected readonly formatearFecha = formatearFecha;
   protected readonly evaluacionEstadoLabel = evaluacionEstadoLabel;
+  protected readonly BANDA_LABEL = BANDA_LABEL;
 
   /** The current screen state: the lifecycle state, or none while open. */
   protected estado(): EstadoPantalla {
@@ -91,6 +103,50 @@ export class EvaluationPanel {
     return CRITERIOS_EVALUACION.map((def) => porClave.get(def.clave)).filter(
       (c): c is CriterioEvaluacion => c !== undefined,
     );
+  }
+
+  /** The average of the current judgment (null when it has no criteria). */
+  protected readonly promedioActual = computed(() =>
+    promedioDe(this.criteriosOrdenados(this.evaluation()).map((c) => c.score)),
+  );
+
+  /** The draft average of the replacement form: only once all 5 rows are 1-10. */
+  protected readonly promedioBorrador = computed(() => {
+    const filas = this.criterios();
+    if (
+      filas.length !== CRITERIOS_EVALUACION.length ||
+      !filas.every(
+        (f) => Number.isInteger(f.score) && f.score >= SCORE_MIN && f.score <= SCORE_MAX,
+      )
+    ) {
+      return null;
+    }
+    return promedioDe(filas.map((f) => f.score));
+  });
+
+  /** The band of the draft average (null until it is complete). */
+  protected readonly bandaBorrador = computed(() => {
+    const p = this.promedioBorrador();
+    return p == null ? null : bandaDe(p);
+  });
+
+  /** The width (0-100%) of a score volume bar. */
+  protected anchoBar(score: number): number {
+    return Math.min(Math.max(score, 0), SCORE_MAX) * 10;
+  }
+
+  /** Tailwind text color of a result band, for the live preview banner. */
+  protected claseBanda(outcome: DecisionOutcome | null): string {
+    switch (outcome) {
+      case 'RECHAZADA':
+        return 'text-red-700 dark:text-red-300';
+      case 'ARCHIVADA':
+        return 'text-slate-700 dark:text-slate-300';
+      case 'ACEPTADA':
+        return 'text-emerald-700 dark:text-emerald-300';
+      default:
+        return 'text-slate-500 dark:text-slate-400';
+    }
   }
 
   private nuevoFormulario(): CriterioForm[] {

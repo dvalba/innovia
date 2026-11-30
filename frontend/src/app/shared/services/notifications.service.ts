@@ -1,6 +1,7 @@
 import { HttpClient, httpResource } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
+import { InvalidationService } from './invalidation.service';
 import { Notificacion, NotificacionListado } from '../types/models';
 
 /**
@@ -16,14 +17,24 @@ import { Notificacion, NotificacionListado } from '../types/models';
 @Injectable({ providedIn: 'root' })
 export class NotificationsService {
   private readonly http = inject(HttpClient);
+  private readonly invalidacion = inject(InvalidationService);
 
-  /** GET /notifications -> `{ notifications, unread }` (newest first). */
-  readonly notificaciones = httpResource<NotificacionListado>(() => '/notifications');
+  /**
+   * GET /notifications -> `{ notifications, unread }` (newest first). Refires
+   * when the `notificaciones` scope is invalidated.
+   */
+  readonly notificaciones = httpResource<NotificacionListado>(() => {
+    this.invalidacion.version(InvalidationService.SCOPE.notificaciones);
+    return '/notifications';
+  });
 
   /** POST /notifications/{id}/read — mark one read (recipient-only, RF-18). */
   marcarLeida(notificationId: string): Promise<Notificacion> {
     return firstValueFrom(
       this.http.post<Notificacion>(`/notifications/${notificationId}/read`, null),
-    );
+    ).then((notificacion) => {
+      this.invalidacion.invalidar(InvalidationService.SCOPE.notificaciones);
+      return notificacion;
+    });
   }
 }

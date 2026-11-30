@@ -1,6 +1,7 @@
 import { HttpClient, httpResource } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
+import { InvalidationService } from '../../../shared/services/invalidation.service';
 import { DebateDays } from '../../../shared/types/models';
 
 /**
@@ -14,14 +15,21 @@ import { DebateDays } from '../../../shared/types/models';
 @Injectable({ providedIn: 'root' })
 export class DebateDaysService {
   private readonly http = inject(HttpClient);
+  private readonly invalidacion = inject(InvalidationService);
 
   /** The stored debate days (default 30 when never set). */
-  readonly dias = httpResource<DebateDays>(() => '/admin/debate-days');
+  readonly dias = httpResource<DebateDays>(() => {
+    this.invalidacion.version(InvalidationService.SCOPE.debateDias);
+    return '/admin/debate-days';
+  });
 
   /** `PUT /admin/debate-days` — stores a new audited value. */
   guardar(dias: number): Promise<DebateDays> {
     return firstValueFrom(
       this.http.put<DebateDays>('/admin/debate-days', { debateDays: dias }),
-    );
+    ).then((resultado) => {
+      this.invalidacion.invalidar(InvalidationService.SCOPE.debateDias);
+      return resultado;
+    });
   }
 }

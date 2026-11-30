@@ -1,6 +1,7 @@
 import { HttpClient, httpResource } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
+import { InvalidationService } from '../../../shared/services/invalidation.service';
 
 /** Fixed profile section of the company-context document (§2.8 contract). */
 export interface PerfilEmpresa {
@@ -44,18 +45,32 @@ const PLANTILLA_FILENAME = 'plantilla-contexto-empresa.txt';
 @Injectable({ providedIn: 'root' })
 export class ContextoService {
   private readonly http = inject(HttpClient);
+  private readonly invalidacion = inject(InvalidationService);
 
   /** GET /admin/contexto — the current document (or the blank one). */
-  readonly documento = httpResource<DocumentoContexto>(() => '/admin/contexto');
+  readonly documento = httpResource<DocumentoContexto>(() => {
+    this.invalidacion.version(InvalidationService.SCOPE.contexto);
+    return '/admin/contexto';
+  });
 
   /** PUT /admin/contexto — online editing (profile + guide text). */
   guardar(payload: ContextoIn): Promise<DocumentoContexto> {
-    return firstValueFrom(this.http.put<DocumentoContexto>('/admin/contexto', payload));
+    return firstValueFrom(this.http.put<DocumentoContexto>('/admin/contexto', payload)).then(
+      (documento) => {
+        this.invalidacion.invalidar(InvalidationService.SCOPE.contexto);
+        return documento;
+      },
+    );
   }
 
   /** POST /admin/contexto/subida — replaces the document with the file text. */
   subir(content: string): Promise<DocumentoContexto> {
-    return firstValueFrom(this.http.post<DocumentoContexto>('/admin/contexto/subida', { content }));
+    return firstValueFrom(
+      this.http.post<DocumentoContexto>('/admin/contexto/subida', { content }),
+    ).then((documento) => {
+      this.invalidacion.invalidar(InvalidationService.SCOPE.contexto);
+      return documento;
+    });
   }
 
   /** GET /admin/contexto/plantilla — downloads the `text/plain` skeleton. */

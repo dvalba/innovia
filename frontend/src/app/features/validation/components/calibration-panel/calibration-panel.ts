@@ -1,6 +1,7 @@
 import { httpResource } from '@angular/common/http';
-import { Component, input, output } from '@angular/core';
+import { Component, inject, input, output } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { InvalidationService } from '../../../../shared/services/invalidation.service';
 import { BadgeState } from '../../../../shared/components/badge-state/badge-state';
 import { IdeaCard } from '../../../../shared/components/idea-card/idea-card';
 import { CalibrationEvaluation } from '../calibration-evaluation/calibration-evaluation';
@@ -24,7 +25,9 @@ import {
  * the final decision. It only consumes the `validation` (G10) and the public
  * `catalog` contracts through its own `httpResource` reads (RNF-2); every
  * mutation is owned by the children, whose `terminada` events reload the
- * detail so the ficha always reflects the last action.
+ * detail so the ficha always reflects the last action. The two reads also
+ * track the shared `detalle`/`debate` scope versions, so a mutation made here
+ * (or in another tab) keeps the ficha and the debate summary fresh.
  */
 @Component({
   selector: 'app-calibration-panel',
@@ -43,15 +46,26 @@ export class CalibrationPanel {
   /** The final decision was recorded so the parent can confirm and reload. */
   readonly decidida = output<DecisionOutcome>();
 
-  /** GET /catalog/{id} — the full public detail (fields, state, evaluation). */
-  private readonly detalle = httpResource<IdeaDetallePublica>(() =>
-    `/catalog/${this.entrada().id}`,
-  );
+  /** Shared invalidation bus (declared before the resources that track it). */
+  private readonly invalidacion = inject(InvalidationService);
 
-  /** GET /catalog/{id}/debate — the closed debate (summary + closure date). */
-  private readonly debate = httpResource<Debate>(() =>
-    `/catalog/${this.entrada().id}/debate`,
-  );
+  /**
+   * GET /catalog/{id} — the full public detail (fields, state, evaluation).
+   * Refires when the idea's `detalle` scope is invalidated.
+   */
+  private readonly detalle = httpResource<IdeaDetallePublica>(() => {
+    this.invalidacion.version(InvalidationService.SCOPE.detalle(this.entrada().id));
+    return `/catalog/${this.entrada().id}`;
+  });
+
+  /**
+   * GET /catalog/{id}/debate — the closed debate (summary + closure date).
+   * Refires when the idea's `debate` scope is invalidated.
+   */
+  private readonly debate = httpResource<Debate>(() => {
+    this.invalidacion.version(InvalidationService.SCOPE.debate(this.entrada().id));
+    return `/catalog/${this.entrada().id}/debate`;
+  });
 
   /** The loaded detail (null while loading or on error). */
   protected readonly detalleValue = this.detalle.value;

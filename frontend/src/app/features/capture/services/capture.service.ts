@@ -1,6 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
+import { InvalidationService } from '../../../shared/services/invalidation.service';
 import { Conversation, IdeaFields, SugerenciaTitulo, TituloAction } from '../../../shared/types/models';
 
 /** `GET /capture/assistant-status` (RF-7): availability probe. */
@@ -95,6 +96,7 @@ export interface Contingencia {
 @Injectable({ providedIn: 'root' })
 export class CaptureService {
   private readonly http = inject(HttpClient);
+  private readonly invalidacion = inject(InvalidationService);
 
   /** Visible loading flag while an IA call is in flight (RNF-3). */
   readonly cargando = signal(false);
@@ -231,6 +233,10 @@ export class CaptureService {
       const r = await firstValueFrom(
         this.http.post<FinishResult>('/capture/finish', { conversationId, captured }),
       );
+      this.invalidacion.invalidar(
+        InvalidationService.SCOPE.miLista,
+        InvalidationService.SCOPE.miDetalle(r.ideaId),
+      );
       this.reiniciar();
       return r;
     });
@@ -269,6 +275,10 @@ export class CaptureService {
   async crearManual(campos: IdeaFields): Promise<IdeaCreada> {
     const r = await firstValueFrom(
       this.http.post<IdeaCreada>('/ideas', { ...campos, origin: 'manual' }),
+    );
+    this.invalidacion.invalidar(
+      InvalidationService.SCOPE.miLista,
+      InvalidationService.SCOPE.miDetalle(r.id),
     );
     this.reiniciar();
     return r;
