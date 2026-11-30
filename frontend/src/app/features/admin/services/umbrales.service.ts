@@ -1,5 +1,5 @@
 import { HttpClient, httpResource } from '@angular/common/http';
-import { inject } from '@angular/core';
+import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { CalibrationThresholds } from '../../../shared/types/models';
 import { UmbralesCalibracion } from '../../../shared/utils/decision';
@@ -13,6 +13,7 @@ import { UmbralesCalibracion } from '../../../shared/utils/decision';
  * (integers 1-10, `rechazo < aceptacion`) and 422 `THRESHOLDS_INVALID` is
  * surfaced by the interceptor.
  */
+@Injectable({ providedIn: 'root' })
 export class UmbralesService {
   private readonly http = inject(HttpClient);
 

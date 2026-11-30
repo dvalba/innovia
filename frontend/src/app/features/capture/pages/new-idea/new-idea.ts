@@ -104,9 +104,30 @@ export class NewIdea {
     this.camposPrellenados.set(
       Object.entries(campos).map(([campo, valor]) => ({
         campo: this.etiquetaCampo(campo),
-        valor: String(valor),
+        valor: this.textoValor(campo, String(valor)),
       })),
     );
+  }
+
+  /**
+   * Display text for a preserved value. The structured `proponent` field
+   * arrives as a JSON string; it is rendered as a readable line instead.
+   */
+  private textoValor(campo: string, valor: string): string {
+    if (campo !== 'proponent') return valor;
+    try {
+      const p = JSON.parse(valor) as {
+        name?: string;
+        area?: string;
+        contact?: string;
+      };
+      const partes = [p.name, p.area, p.contact].filter(
+        (x): x is string => typeof x === 'string' && x.trim() !== '',
+      );
+      return partes.length > 0 ? partes.join(' · ') : valor;
+    } catch {
+      return valor;
+    }
   }
 
   private etiquetaCampo(campo: string): string {

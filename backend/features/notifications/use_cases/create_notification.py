@@ -13,30 +13,33 @@ from features.notifications.infrastructure.notification_store import Notificatio
 from shared.contracts.roles import list_specialists
 
 
-def message_for(event_type: str, idea_id: str) -> str:
+def message_for(event_type: str, reference: str) -> str:
     """The Spanish base message (RNF-4) for each of the eight RF-18 events.
 
-    The final-decision events may carry an extra detail (the decision note or
-    reason): callers pass the full text through `create_notification`'s
-    `message` override (the calibration-stage rejection reuses `IDEA_REJECTED`
-    with a stage-specific text, RF-27).
+    `reference` is the human-readable label of the idea (its title, falling
+    back to the id when no title is available): raw ids are machine handles,
+    not something a recipient should read (the payload's `ideaId` field keeps
+    the id for navigation, RF-12/RF-18). The final-decision events may carry
+    an extra detail (the decision note or reason): callers pass the full text
+    through `create_notification`'s `message` override (the calibration-stage
+    rejection reuses `IDEA_REJECTED` with a stage-specific text, RF-27).
     """
     if event_type == "IDEA_REFINED":
-        return f"La IA refinó tu idea ({idea_id})."
+        return f"La IA refinó tu idea «{reference}»."
     if event_type == "IDEA_PUBLISHED":
-        return f"Tu idea ({idea_id}) fue publicada."
+        return f"Tu idea «{reference}» fue publicada."
     if event_type == "IDEA_REJECTED":
-        return f"Tu idea ({idea_id}) fue rechazada."
+        return f"Tu idea «{reference}» fue rechazada."
     if event_type == "IDEA_REQUESTED":
-        return f"El proponente solicitó publicar la idea {idea_id}."
+        return f"El proponente solicitó publicar la idea «{reference}»."
     if event_type == "IDEA_ACCEPTED":
-        return f"Tu idea ({idea_id}) fue aceptada."
+        return f"Tu idea «{reference}» fue aceptada."
     if event_type == "IDEA_ARCHIVED":
-        return f"Tu idea ({idea_id}) fue archivada."
+        return f"Tu idea «{reference}» fue archivada."
     if event_type == "IDEA_REEVALUATED":
-        return f"Tu idea ({idea_id}) vuelve a la cola de calibración."
+        return f"Tu idea «{reference}» vuelve a la cola de calibración."
     if event_type == "IDEA_CALIBRATION_PENDING":
-        return f"La evaluación de la IA de tu idea ({idea_id}) está lista para calibración."
+        return f"La evaluación de la IA de tu idea «{reference}» está lista para calibración."
     raise ValueError(f"Evento de notificación desconocido: {event_type!r}")
 
 

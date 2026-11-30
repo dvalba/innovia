@@ -171,12 +171,22 @@ DebateStoreDep = Annotated[DebateStore, Depends(get_debate_store)]
 DebateDaysStoreDep = Annotated[DebateDaysStore, Depends(get_debate_days_store)]
 
 
+def _label(idea) -> str:
+    """The human-readable reference for notification messages.
+
+    The idea title (the recipient knows their idea by its name, not by its
+    machine id), falling back to the id when the title is empty.
+    """
+    return (idea.title or "").strip() or idea.id
+
+
 def _refined_emitter(store, directory):
     """IDEA_REFINED: the IA refined the proponent's manual idea (RF-12)."""
 
     def _emit(idea) -> None:
         create_notification(
-            store, user_id=idea.ownerId, event_type="IDEA_REFINED", idea_id=idea.id
+            store, user_id=idea.ownerId, event_type="IDEA_REFINED", idea_id=idea.id,
+            message=message_for("IDEA_REFINED", _label(idea)),
         )
 
     return _emit
@@ -187,7 +197,8 @@ def _published_emitter(store):
 
     def _emit(idea) -> None:
         create_notification(
-            store, user_id=idea.ownerId, event_type="IDEA_PUBLISHED", idea_id=idea.id
+            store, user_id=idea.ownerId, event_type="IDEA_PUBLISHED", idea_id=idea.id,
+            message=message_for("IDEA_PUBLISHED", _label(idea)),
         )
 
     return _emit
@@ -198,7 +209,8 @@ def _rejected_emitter(store):
 
     def _emit(idea) -> None:
         create_notification(
-            store, user_id=idea.ownerId, event_type="IDEA_REJECTED", idea_id=idea.id
+            store, user_id=idea.ownerId, event_type="IDEA_REJECTED", idea_id=idea.id,
+            message=message_for("IDEA_REJECTED", _label(idea)),
         )
 
     return _emit
@@ -208,7 +220,8 @@ def _requested_emitter(store, directory):
     """IDEA_REQUESTED: fanned out to every active specialist (RF-18)."""
 
     def _emit(idea) -> None:
-        fanout_requested(store, directory, idea_id=idea.id)
+        fanout_requested(store, directory, idea_id=idea.id,
+                         message=message_for("IDEA_REQUESTED", _label(idea)))
 
     return _emit
 
@@ -227,17 +240,17 @@ def _decision_emitter(store):
         outcome = decision.get("outcome")
         reason = decision.get("reason")
         if outcome == "ACEPTADA":
-            message = message_for("IDEA_ACCEPTED", idea.id)
+            message = message_for("IDEA_ACCEPTED", _label(idea))
             if reason and reason.strip():
                 message = f"{message} Nota: {reason}"
             create_notification(store, user_id=idea.ownerId, event_type="IDEA_ACCEPTED",
                                 idea_id=idea.id, message=message)
         elif outcome == "ARCHIVADA":
-            message = f"{message_for('IDEA_ARCHIVED', idea.id)} Motivo: {reason or ''}"
+            message = f"{message_for('IDEA_ARCHIVED', _label(idea))} Motivo: {reason or ''}"
             create_notification(store, user_id=idea.ownerId, event_type="IDEA_ARCHIVED",
                                 idea_id=idea.id, message=message)
         elif outcome == "RECHAZADA":
-            message = f"Tu idea ({idea.id}) fue rechazada en la etapa de calificación."
+            message = f"Tu idea «{_label(idea)}» fue rechazada en la etapa de calificación."
             if reason:
                 message = f"{message} Motivo: {reason}"
             create_notification(store, user_id=idea.ownerId, event_type="IDEA_REJECTED",
@@ -251,22 +264,29 @@ def _reevaluated_emitter(store):
 
     def _emit(idea) -> None:
         create_notification(
-            store, user_id=idea.ownerId, event_type="IDEA_REEVALUATED", idea_id=idea.id
+            store, user_id=idea.ownerId, event_type="IDEA_REEVALUATED", idea_id=idea.id,
+            message=message_for("IDEA_REEVALUATED", _label(idea)),
         )
 
     return _emit
 
 
-def _calibration_emitter(store, directory):
-    """IDEA_CALIBRATION_PENDING: fanned out to every active specialist (T-083).
+def _calibration_emitter(store, directory, ledger):
+    """IDEA_CALIBRATION_PENDING: fanned out to every active specialist (T-083, RF-18/RF-20).
 
     Takes the idea id (not the `Idea`): it is invoked by the generation hook,
-    which only carries the id. The fanout to the specialists is performed here
-    so `assistant`/`debate` never import `notifications` (RF-18, RF-20).
+    which only carries the id. The message references the idea by its title
+    (looked up in the ledger) like every other event. The fanout to the
+    specialists is performed here so `assistant`/`debate` never import
+    `notifications` (RF-18, RF-20).
     """
 
     def _emit(idea_id: str) -> None:
-        fanout_calibration(store, directory, idea_id=idea_id)
+        payload = ledger.get(idea_id)
+        title = ((payload or {}).get("title") or "").strip()
+        fanout_calibration(store, directory, idea_id=idea_id,
+                           message=message_for("IDEA_CALIBRATION_PENDING",
+                                               title or idea_id))
 
     return _emit
 
@@ -301,9 +321,10 @@ def get_reevaluated_emitter(store: NotificationStoreDep):
     return _reevaluated_emitter(store)
 
 
-def get_calibration_emitter(store: NotificationStoreDep, directory: UserDirectoryDep):
+def get_calibration_emitter(store: NotificationStoreDep, directory: UserDirectoryDep,
+                            ledger: IdeaLedgerDep):
     """Builds the IDEA_CALIBRATION_PENDING fanout emitter (T-083, RF-18/RF-20)."""
-    return _calibration_emitter(store, directory)
+    return _calibration_emitter(store, directory, ledger)
 
 
 RefinedEmitterDep = Annotated[Callable[[Idea], None], Depends(get_refined_emitter)]

@@ -47,12 +47,18 @@ export class ConfirmDialog {
   constructor() {
     // Imperative DOM focus management (guideline §3): when the dialog opens,
     // remember the opener and focus the confirm button once the panel exists;
-    // when it closes, hand the focus back to the opener.
+    // when it closes, hand the focus back to the opener. The focus is deferred
+    // to the next animation frame so it runs after the dialog's DOM is
+    // committed (the effect can fire before the query is refreshed), and the
+    // instanceof guard keeps it safe if the query yields no element.
     effect(() => {
       if (this.abierto()) {
         const activo = document.activeElement;
         this.lastFocused = activo instanceof HTMLElement ? activo : null;
-        if (this.panel()) this.confirmarBtn()?.focus();
+        requestAnimationFrame(() => {
+          const btn = this.confirmarBtn();
+          if (btn instanceof HTMLElement) btn.focus();
+        });
       } else if (this.lastFocused) {
         this.lastFocused.focus();
         this.lastFocused = null;

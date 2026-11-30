@@ -193,7 +193,7 @@ def test_request_publication_fans_idea_requested_out_only_to_active_specialists(
         assert [record["type"] for record in listed] == ["IDEA_REQUESTED"]
         assert listed[0]["ideaId"] == idea["id"]
         assert listed[0]["read"] is False
-        assert idea["id"] in listed[0]["message"]
+        assert idea["title"] in listed[0]["message"]  # the title, not the raw id
         assert "proponente" in listed[0]["message"].lower()
     # The proponent and the deactivated specialist never receive a fanout.
     assert notify_store.list_for_user("u_ana") == []
@@ -331,7 +331,7 @@ def test_calibration_fans_pending_out_to_active_specialists_at_closure(
         pending = records[0]
         assert pending["ideaId"] == idea["id"]
         assert pending["read"] is False
-        assert idea["id"] in pending["message"]
+        assert idea["title"] in pending["message"]  # the title, not the raw id
     # The proponent never receives a calibration; the deactivated one, either.
     assert [record["type"] for record in notify_store.list_for_user("u_ana")] == ["IDEA_PUBLISHED"]
     assert notify_store.list_for_user("u_baja") == []

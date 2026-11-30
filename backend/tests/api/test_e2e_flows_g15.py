@@ -447,9 +447,10 @@ def test_t065_refinement_queue_login_recovery_end_to_end(env, api_client: TestCl
     bell_body = bell.json()
     assert bell_body["unread"] == 2
     assert [n["ideaId"] for n in bell_body["notifications"]] == [idea_b["id"], idea_a["id"]]
+    titles = {idea["id"]: idea["title"] for idea in (idea_a, idea_b)}
     for notice in bell_body["notifications"]:
         assert notice["type"] == "IDEA_REFINED"
-        assert notice["message"] == f"La IA refinó tu idea ({notice['ideaId']})."
+        assert notice["message"] == f"La IA refinó tu idea «{titles[notice['ideaId']]}»."
         assert notice["read"] is False
 
     # An explicit verification right after is already empty (idempotence).
@@ -576,7 +577,7 @@ def test_t066_validation_end_to_end(env, api_client: TestClient) -> None:
     published = [n for n in api_client.get("/notifications", headers=proposer).json()["notifications"]
                  if n["type"] == "IDEA_PUBLISHED"]
     assert [n["ideaId"] for n in published] == [idea_a["id"]]
-    assert published[0]["message"] == f"Tu idea ({idea_a['id']}) fue publicada."
+    assert published[0]["message"] == f"Tu idea «{idea_a['title']}» fue publicada."
 
     # Catalog (RF-20/D16): the published idea is visible in the en-proceso
     # zone as a compact item; the contact is never exposed. The other ideas

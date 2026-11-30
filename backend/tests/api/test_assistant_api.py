@@ -173,9 +173,10 @@ def test_check_refines_the_manual_queue_oldest_first_and_notifies(
     # RF-12: one IDEA_REFINED per idea, with the canonical message, newest first.
     notices = env.notifications.list_for_user(PROPOSER)
     assert [notice["ideaId"] for notice in notices] == [idea_b["id"], idea_a["id"]]
+    titles = {idea["id"]: idea["title"] for idea in (idea_a, idea_b)}
     for notice in notices:
         assert notice["type"] == "IDEA_REFINED"
-        assert notice["message"] == f"La IA refinó tu idea ({notice['ideaId']})."
+        assert notice["message"] == f"La IA refinó tu idea «{titles[notice['ideaId']]}»."
         assert notice["read"] is False
 
     again = api_client.post("/assistant/check", headers=_headers(env, PROPOSER)).json()

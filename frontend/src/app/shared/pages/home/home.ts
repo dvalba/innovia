@@ -1,26 +1,40 @@
-import { Component } from '@angular/core';
+import { Component, computed, inject } from '@angular/core';
+import { RouterLink } from '@angular/router';
+
+import {
+  ROLE_ADMIN,
+  ROLE_PROPOSER,
+  ROLE_VALIDATOR,
+} from '../../types/models';
+import { SessionService } from '../../services/session.service';
 
 /**
- * Home page (T-004, shell).
+ * Home page (T-004, shell) — role-aware quick actions.
  *
- * Landing inside the main layout while the feature pages of later groups are
- * not implemented yet. UI in Spanish (RNF-4).
+ * Greets the signed-in user and surfaces the sections their roles allow
+ * (RNF-7): proposers get capture + my-ideas, validators get the review
+ * queue, admins get the admin area; the public catalog is visible to all.
+ * UI in Spanish (RNF-4).
  */
 @Component({
   selector: 'app-home',
-  template: `
-      <div class="max-w-2xl rounded-xl border border-slate-200 bg-white p-6 sm:p-8 dark:border-slate-700 dark:bg-slate-900">
-        <h1 class="text-xl font-semibold text-slate-900 dark:text-slate-100">Bienvenido a Innov-IA</h1>
-        <p class="mt-2 text-sm text-slate-600 dark:text-slate-300">
-          Plataforma inteligente para la captura, estructuración y evaluación de
-          iniciativas de innovación.
-        </p>
-        <p class="mt-4 text-sm text-slate-500 dark:text-slate-400">
-          Usa el menú lateral para navegar: Mis ideas, Catálogo, Nueva idea o
-          Administración. El icono de engranaje abre los ajustes de la
-          apariencia.
-        </p>
-      </div>
-  `,
+  imports: [RouterLink],
+  templateUrl: './home.html',
 })
-export class Home {}
+export class Home {
+  private readonly session = inject(SessionService);
+
+  /** Display name: `name` when present, falling back to the username. */
+  protected readonly nombre = computed(
+    () =>
+      this.session.usuario()?.name || this.session.usuario()?.username || '',
+  );
+
+  protected readonly isProposer = computed(() =>
+    this.session.tieneRol(ROLE_PROPOSER),
+  );
+  protected readonly isValidator = computed(() =>
+    this.session.tieneRol(ROLE_VALIDATOR),
+  );
+  protected readonly isAdmin = computed(() => this.session.tieneRol(ROLE_ADMIN));
+}

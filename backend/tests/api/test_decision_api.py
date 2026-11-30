@@ -329,7 +329,7 @@ def test_the_decision_notifies_the_creator(auth, mock, notify_store) -> None:
     listed = notify_store.list_for_user(PROPOSER)
     decision = next(record for record in listed if record["type"] == "IDEA_ACCEPTED")
     assert decision["ideaId"] == idea_id
-    assert idea_id in decision["message"]
+    assert _fields()["title"] in decision["message"]  # the title, not the raw id
     assert decision["read"] is False
     assert "Nota:" not in decision["message"]  # no reason was given
 

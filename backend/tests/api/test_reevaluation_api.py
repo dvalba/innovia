@@ -206,7 +206,7 @@ def test_the_owner_is_notified_with_idea_reevaluated(auth, mock, notify_store) -
     listed = notify_store.list_for_user(OWNER)
     event = next(record for record in listed if record["type"] == "IDEA_REEVALUATED")
     assert event["ideaId"] == idea_id
-    assert idea_id in event["message"]
+    assert _fields()["title"] in event["message"]  # the title, not the raw id
     assert event["read"] is False
 
 
