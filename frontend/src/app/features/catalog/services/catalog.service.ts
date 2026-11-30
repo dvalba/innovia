@@ -92,4 +92,35 @@ export class CatalogService {
   sustituirEvaluacion(ideaId: string, criteria: CriterioEvaluacion[]): Promise<Idea> {
     return firstValueFrom(this.http.post<Idea>(`/validation/${ideaId}/evaluation`, { criteria }));
   }
+
+  /**
+   * POST /catalog/{id}/debate/admin/close — the administrator closes the
+   * debate now (the closure pipeline runs: summary + AI evaluation); 409 when
+   * it is already closed, 403 for the other roles. Returns the debate payload.
+   */
+  cerrarDebate(ideaId: string): Promise<Debate> {
+    return firstValueFrom(this.http.post<Debate>(`/catalog/${ideaId}/debate/admin/close`, {}));
+  }
+
+  /**
+   * PUT /catalog/{id}/debate/admin/deadline — the administrator schedules a
+   * specific closing day for the debate (date-only `YYYY-MM-DD` or ISO; the
+   * backend normalizes a date-only to the end of that day); 409 on a closed
+   * debate, 422 on a malformed date. Returns the debate payload.
+   */
+  programarCierre(ideaId: string, deadline: string): Promise<Debate> {
+    return firstValueFrom(
+      this.http.put<Debate>(`/catalog/${ideaId}/debate/admin/deadline`, { deadline }),
+    );
+  }
+
+  /**
+   * POST /catalog/{id}/debate/admin/reopen — the administrator reopens a
+   * closed debate (the deadline is kept when still ahead, re-fixed from now
+   * with the global days otherwise); 409 when the debate is still open.
+   * Returns the debate payload.
+   */
+  reabrirDebate(ideaId: string): Promise<Debate> {
+    return firstValueFrom(this.http.post<Debate>(`/catalog/${ideaId}/debate/admin/reopen`, {}));
+  }
 }

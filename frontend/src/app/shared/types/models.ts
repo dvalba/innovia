@@ -343,6 +343,8 @@ export interface Debate {
   closed: boolean;
   closedAt: string | null;
   closedBy: string | null;
+  reopenedAt: string | null;
+  reopenedBy: string | null;
   summary: string | null;
   summaryAt: string | null;
   pendingAssistant: SolicitudPendienteAsistente | null;
