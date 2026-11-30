@@ -35,8 +35,10 @@
               Los 6 campos quedaron cerrados.
             } @else if (cargando()) {
               El asistente está escribiendo…
-            } @else {
+            } @else if (turno()?.quickOptions && turno()!.quickOptions!.length > 0) {
               Responde con tus propias palabras o usa una de las opciones rápidas.
+            } @else {
+              Responde con tus propias palabras.
             }
           </p>
         </div>

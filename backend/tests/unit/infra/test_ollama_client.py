@@ -229,6 +229,28 @@ def test_openai_dialect_generate_returns_the_content_field(server: str) -> None:
     assert captured["stream"] is False
 
 
+def test_openai_dialect_generate_disables_thinking_in_request_body(server: str) -> None:
+    """The assistant always parses JSON, so the client asks thinking models to
+    skip their reasoning preamble via `chat_template_kwargs`
+    (`enable_thinking: false`, the Qwen3 flag vLLM drives). Without it a
+    thinking model spends its budget on reasoning (20+ s per call, ~7k
+    reasoning chars) and the reply can exceed the per-attempt limit."""
+
+    captured: dict = {}
+
+    def behavior(path: str, body: bytes | None):
+        if path != "/v1/chat/completions":
+            return 200, {"object": "list", "data": []}
+        captured.update(json.loads(body))
+        return 200, {"choices": [{"message": {"role": "assistant", "content": '{"title": "T"}'}}]}
+
+    _Handler.behavior = staticmethod(behavior)
+    client = OllamaClient(f"{server}/v1", "qwen-27b", timeout=2)
+    client.generate("hola")
+    assert captured["chat_template_kwargs"] == {"enable_thinking": False}
+    assert captured["stream"] is False
+
+
 def test_openai_dialect_empty_content_is_an_uninterpretable_reply(server: str) -> None:
     calls = {"n": 0}
 

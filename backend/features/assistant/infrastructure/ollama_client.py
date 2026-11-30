@@ -135,6 +135,12 @@ class OllamaClient:
                 "model": self._model,
                 "messages": [{"role": "user", "content": prompt}],
                 "stream": False,
+                # The assistant always parses JSON from the reply, so thinking
+                # models are asked to skip their reasoning preamble (vLLM
+                # `chat_template_kwargs` driving the Qwen3 `enable_thinking`
+                # template flag; ignored by servers/models that do not use it)
+                # keeping the response deterministic JSON.
+                "chat_template_kwargs": {"enable_thinking": False},
             }
         return {
             "model": self._model,
