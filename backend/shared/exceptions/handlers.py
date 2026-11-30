@@ -14,6 +14,7 @@ User-facing messages are kept in Spanish (RNF-4, AGENTS.md).
 """
 
 from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
 
@@ -106,6 +107,25 @@ async def _handle_forbidden(request: Request, exc: Forbidden) -> JSONResponse:
     return JSONResponse(status_code=403, content=_error_payload(exc.code, exc.message, exc.details))
 
 
+# FastAPI's default 422 handler answers {"detail": [...]} with English messages,
+# breaking the unified format (plan §3.6) and RNF-4; this one normalizes it.
+_SCHEMA_LOC_PREFIXES = {"body", "query", "path", "header", "cookie"}
+
+
+async def _handle_request_validation_error(request: Request, exc: RequestValidationError) -> JSONResponse:
+    """Schema validation (422): unified body, Spanish message, offending fields in details."""
+    fields: set[str] = set()
+    for err in exc.errors():
+        loc = [str(part) for part in err.get("loc", ()) if str(part) not in _SCHEMA_LOC_PREFIXES]
+        if loc:
+            fields.add(".".join(loc))
+    details = {"fields": sorted(fields)} if fields else {}
+    return JSONResponse(
+        status_code=422,
+        content=_error_payload("VALIDATION_FAILED", "Los datos enviados no son válidos.", details),
+    )
+
+
 def register_exception_handlers(app: FastAPI) -> None:
     """Registers the global handlers on the FastAPI instance."""
     app.add_exception_handler(DomainError, _handle_domain_error)
@@ -113,3 +133,4 @@ def register_exception_handlers(app: FastAPI) -> None:
     app.add_exception_handler(AssistantUnavailable, _handle_assistant_unavailable)
     app.add_exception_handler(AuthError, _handle_auth_error)
     app.add_exception_handler(Forbidden, _handle_forbidden)
+    app.add_exception_handler(RequestValidationError, _handle_request_validation_error)

@@ -6,7 +6,9 @@ codes are in English.
 
 import pytest
 from fastapi import FastAPI
+from fastapi.exceptions import RequestValidationError
 from fastapi.testclient import TestClient
+from pydantic import BaseModel
 
 from shared.exceptions.handlers import (
     AssistantUnavailable,
@@ -99,8 +101,40 @@ def test_assistant_unavailable_503_with_fallback(client: TestClient) -> None:
     assert body["fallback"] == {"capturedFields": {"description": "texto capturado"}}
 
 
+class _SchemaBody(BaseModel):
+    name: str
+    age: int
+
+
+def test_schema_validation_422_unified_format(client: TestClient) -> None:
+    @client.app.post("/boom/schema")
+    def boom_schema(payload: _SchemaBody) -> dict:
+        return {"ok": True}
+
+    response = client.post("/boom/schema", json={"name": 123, "age": "no"})
+    assert response.status_code == 422
+    body = response.json()
+    # The default FastAPI shape ("detail" array) must not leak (plan §3.6, RNF-4).
+    assert "detail" not in body
+    assert set(body["error"].keys()) == {"code", "message", "details"}
+    assert body["error"]["code"] == "VALIDATION_FAILED"
+    assert body["error"]["message"] == "Los datos enviados no son válidos."
+    assert set(body["error"]["details"]["fields"]) == {"name", "age"}
+
+
+def test_schema_validation_422_missing_fields(client: TestClient) -> None:
+    @client.app.post("/boom/schema-missing")
+    def boom_schema_missing(payload: _SchemaBody) -> dict:
+        return {"ok": True}
+
+    response = client.post("/boom/schema-missing", json={})
+    assert response.status_code == 422
+    assert set(response.json()["error"]["details"]["fields"]) == {"name", "age"}
+
+
 def test_main_app_registers_handlers() -> None:
     from app.main import app
 
-    for exc in (DomainError, ValidationFailed, AssistantUnavailable, AuthError, Forbidden):
+    for exc in (DomainError, ValidationFailed, AssistantUnavailable, AuthError,
+                Forbidden, RequestValidationError):
         assert exc in app.exception_handlers
