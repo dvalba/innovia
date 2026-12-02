@@ -1,5 +1,6 @@
 import {
   Component,
+  ElementRef,
   afterNextRender,
   effect,
   inject,
@@ -40,7 +41,8 @@ let secuencia = 0;
 export class ChatAssist {
   private readonly capture = inject(CaptureService);
   private readonly router = inject(Router);
-  private readonly scrollEl = viewChild<HTMLElement>('scroll');
+  private readonly scrollEl = viewChild<ElementRef<HTMLElement>>('scroll');
+  private readonly entradaEl = viewChild<ElementRef<HTMLTextAreaElement>>('entrada');
 
   /** Client-side transcript (the server keeps the source of truth). */
   protected readonly transcript = signal<MensajeChat[]>([]);
@@ -98,6 +100,15 @@ export class ChatAssist {
           this.empujar('assistant', t.text);
         }
       }
+    });
+
+    // Size the reply textarea to its content: it starts at one line and grows
+    // with each wrapped line (up to a cap), so long answers flow vertically and
+    // nothing is clipped horizontally. Runs after change detection, so the DOM
+    // value is already committed when `scrollHeight` is read.
+    effect(() => {
+      void this.texto();
+      this.ajustarEntrada();
     });
   }
 
@@ -300,7 +311,7 @@ export class ChatAssist {
 
   private ajustarScroll(inmediato: boolean): void {
     const desplazar = () => {
-      const el = this.scrollEl();
+      const el = this.scrollEl()?.nativeElement;
       if (el) el.scrollTop = el.scrollHeight;
     };
     if (inmediato) {
@@ -310,5 +321,28 @@ export class ChatAssist {
     } else {
       setTimeout(desplazar);
     }
+  }
+
+  /**
+   * Enter sends the reply; Shift+Enter inserts a line break so the user can
+   * compose multi-line answers in the growing textarea.
+   */
+  protected onEnter(event: Event): void {
+    if ((event as KeyboardEvent).shiftKey) return;
+    event.preventDefault();
+    if (this.cargando() || this.estadoConv() !== 'ACTIVA' || this.texto().trim() === '') return;
+    void this.enviarMensaje();
+  }
+
+  /**
+   * Grows the textarea to fit its content: from a single line up to a cap, after
+   * which it scrolls internally. Resetting to `auto` first keeps `scrollHeight`
+   * accurate on every keystroke and on the post-send clear.
+   */
+  private ajustarEntrada(): void {
+    const el = this.entradaEl()?.nativeElement;
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = `${Math.min(el.scrollHeight, 200)}px`;
   }
 }

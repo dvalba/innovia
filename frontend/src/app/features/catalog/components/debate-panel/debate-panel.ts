@@ -1,5 +1,5 @@
 import { SlicePipe } from '@angular/common';
-import { Component, computed, inject, input, output, signal, viewChild } from '@angular/core';
+import { Component, ElementRef, computed, inject, input, output, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { CatalogService } from '../../services/catalog.service';
@@ -67,7 +67,7 @@ export class DebatePanel {
   private readonly catalogo = inject(CatalogService);
   private readonly sesion = inject(SessionService);
   /** The composer textarea (focus/caret after accepting the suggestion). */
-  private readonly textarea = viewChild.required<HTMLTextAreaElement>('debateTextarea');
+  private readonly textarea = viewChild.required<ElementRef<HTMLTextAreaElement>>('debateTextarea');
 
   /** The composer text. */
   protected readonly texto = signal('');
@@ -104,7 +104,7 @@ export class DebatePanel {
   /** Accepts the `@asistant` suggestion: fills the token and keeps the caret. */
   protected sugerirAsistente(): void {
     this.texto.set('@asistant ');
-    const area = this.textarea();
+    const area = this.textarea().nativeElement;
     area.focus();
     const fin = area.value.length;
     area.setSelectionRange(fin, fin);

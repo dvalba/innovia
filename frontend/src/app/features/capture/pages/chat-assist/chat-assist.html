@@ -1,4 +1,4 @@
-<div class="mx-auto flex min-h-[60vh] w-full max-w-2xl flex-col sm:min-h-[70vh]">
+<div class="mx-auto flex min-h-[60vh] w-full max-w-3xl flex-col sm:min-h-[70vh]">
   @if (sinConversacion()) {
     <div class="flex flex-1 flex-col items-center justify-center rounded-2xl border border-slate-200 bg-white p-8 text-center dark:border-slate-700 dark:bg-slate-900">
       <div class="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-xl bg-slate-100 text-2xl font-bold text-slate-400 dark:bg-slate-800 dark:text-slate-500">
@@ -159,21 +159,23 @@
               }
             </div>
           }
-          <form (ngSubmit)="enviarMensaje()" class="flex items-center gap-2">
-            <input
-              type="text"
+          <form (ngSubmit)="enviarMensaje()" class="flex items-end gap-2">
+            <textarea
+              #entrada
+              rows="1"
               name="mensaje"
               [ngModel]="texto()"
               (ngModelChange)="texto.set($event)"
+              (keydown.enter)="onEnter($event)"
               aria-label="Escribe tu respuesta al asistente"
-              placeholder="Escribe tu respuesta…"
+              placeholder="Escribe tu respuesta… (Enter envía · Shift+Enter nueva línea)"
               [disabled]="cargando()"
-              class="min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 disabled:cursor-not-allowed disabled:bg-slate-50 dark:border-slate-600 dark:bg-slate-950 dark:text-slate-100 dark:disabled:bg-slate-800/60"
-            />
+              class="min-w-0 flex-1 resize-none rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 disabled:cursor-not-allowed disabled:bg-slate-50 dark:border-slate-600 dark:bg-slate-950 dark:text-slate-100 dark:disabled:bg-slate-800/60"
+            ></textarea>
             <button
               type="submit"
               [disabled]="cargando() || texto().trim() === ''"
-              class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60"
+              class="shrink-0 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60"
             >
               Enviar
             </button>

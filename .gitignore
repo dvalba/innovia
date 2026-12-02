@@ -1,2 +1,5 @@
 # Runtime data of local development (JSON stores); never commit.
 data/
+
+# Playwright visual-verification artifacts (screenshots, logs); never commit.
+.playwright-mcp/

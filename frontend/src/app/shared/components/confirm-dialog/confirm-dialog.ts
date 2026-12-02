@@ -1,4 +1,4 @@
-import { Component, effect, input, output, viewChild } from '@angular/core';
+import { Component, ElementRef, effect, input, output, viewChild } from '@angular/core';
 
 /**
  * Reusable confirmation dialog (T-056, RNF-6, plan §1.1).
@@ -39,8 +39,8 @@ export class ConfirmDialog {
   /** The dialog was dismissed (cancel button, Escape or backdrop). */
   readonly cancelado = output<void>();
 
-  private readonly panel = viewChild<Element>('panel');
-  private readonly confirmarBtn = viewChild<HTMLElement>('confirmar');
+  private readonly panel = viewChild<ElementRef<HTMLElement>>('panel');
+  private readonly confirmarBtn = viewChild<ElementRef<HTMLElement>>('confirmar');
   /** The element focused before the dialog opened (restored on close). */
   private lastFocused: HTMLElement | null = null;
 
@@ -56,7 +56,7 @@ export class ConfirmDialog {
         const activo = document.activeElement;
         this.lastFocused = activo instanceof HTMLElement ? activo : null;
         requestAnimationFrame(() => {
-          const btn = this.confirmarBtn();
+          const btn = this.confirmarBtn()?.nativeElement;
           if (btn instanceof HTMLElement) btn.focus();
         });
       } else if (this.lastFocused) {
@@ -84,8 +84,9 @@ export class ConfirmDialog {
       return;
     }
     if (ev.key === 'Tab') {
-      const botones = this.panel()
-        ? Array.from(this.panel()!.querySelectorAll<HTMLElement>('button'))
+      const panel = this.panel()?.nativeElement;
+      const botones = panel
+        ? Array.from(panel.querySelectorAll<HTMLElement>('button'))
         : [];
       if (botones.length === 0) return;
       const indice = botones.indexOf(document.activeElement as HTMLElement);
