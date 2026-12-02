@@ -381,7 +381,7 @@ def evaluate_idea_prompt(idea_fields: dict, company_context: dict | None = None)
 def free_chat_prompt(
     *, messages: list, company_context: dict | None = None
 ) -> str:
-    """The free conversation with the assistant (RF-30, RF-22; v2.6, D16).
+    """The free conversation with the assistant (RF-30, RF-22; v2.6, D24).
 
     The user chats with the assistant OUTSIDE the capture flow: no fixed
     questions, no fields and no chips. The model may suggest innovation ideas,

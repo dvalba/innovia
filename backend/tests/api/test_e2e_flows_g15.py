@@ -23,7 +23,7 @@ producción:
     contador de la campana refleja cada evento y solo esos.
 
 Smoke manual (servicio de inferencia corriendo, registrado en la entrega; el
-motor y el modelo se fijan en `backend/.env` vía `INNOV_ASSISTANT_*` —
+motor y el modelo se fijan en `backend/.env` vía `LLM_*` —
 históricamente un vLLM local):
   1. el servicio de inferencia levantado (modelo del proyecto) + backend con
      los stores JSON;

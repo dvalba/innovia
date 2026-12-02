@@ -47,7 +47,7 @@ manual; no toca producción.
 **Smoke manual con IA real — registro histórico (2026-10-13).** Ejecutado contra Ollama en la
 máquina ssd (`OLLAMA_BASE_URL=http://172.18.201.201:11434`, `OLLAMA_MODEL=qwen38-27b-112k:latest`,
 `OLLAMA_TIMEOUT=180`; variables y motor de la época — hoy el despliegue es un vLLM local con
-`INNOV_ASSISTANT_*`, ver `backend/.env.example`). `uvicorn app.main:app --port 8032`,
+`LLM_*`, ver `backend/.env.example`). `uvicorn app.main:app --port 8032`,
 `INNOV_DATA_DIR=/tmp/opencode/smoke_g15_re/data`; driver `/tmp/opencode/smoke_g15_re/drive_re_smoke.py`,
 salida en `/tmp/opencode/smoke_g15_re/RE_SMOKE_OUTPUT.txt` y servidor en `uvicorn.log`. Flujos
 reales en verde:
@@ -71,7 +71,7 @@ se corrigió en los grupos de origen y se revalidó aquí:
 
 * **G04** (cliente): se pidió al motor que omitiera el razonamiento
   (`chat_template_kwargs.enable_thinking: false` en vLLM). En el refactor de desacople (v2.6)
-  esta flag pasó a ser **configuración de despliegue** — `INNOV_ASSISTANT_CHAT_EXTRA` en
+  esta flag pasó a ser **configuración de despliegue** — `LLM_CHAT_EXTRA` en
   `backend/.env` — y el cliente la envía solo cuando está configurada, sin acoplarse al motor.
   Regression: `test_assistant_client.py::test_generate_sends_configured_extra_body`.
 * **G08** (`refinement.py`): `extract_json_object` público y robusto — parse estricto primero,

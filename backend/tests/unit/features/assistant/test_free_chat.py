@@ -1,4 +1,4 @@
-"""Free-chat use case tests (T-091, RF-30, RF-22; v2.6, D16).
+"""Free-chat use case tests (T-091, RF-30, RF-22; v2.6, D24).
 
 Covers: the pure validation of the conversation (422 `details.problems`:
 empty list, more than 40 messages, invalid `author`, blank/oversized `text`),
@@ -6,7 +6,7 @@ the 503 when the assistant is down (no client, `ping()` false, failure in
 `generate`, RNF-1, case 32), the prompt grounded on the company context and
 the conversation (RF-22) — with the no-context notice and the no-invention
 instruction when the context is empty (case 24 / case 33) — and the
-no-persistence rule (D16): the use case takes no store, so nothing can be
+no-persistence rule (D24): the use case takes no store, so nothing can be
 written.
 """
 

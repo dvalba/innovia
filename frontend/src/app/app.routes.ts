@@ -140,7 +140,7 @@ export const routes: Routes = [
       },
       {
         // Free conversation with the assistant (T-092, RF-30, v2.6): any
-        // active session, no role guard; in-memory only (D16).
+        // active session, no role guard; in-memory only (D24).
         path: 'asistente',
         loadComponent: () =>
           import('./features/assistant/pages/conversacion/conversacion').then(

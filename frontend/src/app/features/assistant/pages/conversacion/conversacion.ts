@@ -25,11 +25,11 @@ export interface MensajeUI {
 }
 
 /**
- * Free conversation with the assistant (T-092, RF-30, v2.6, D16).
+ * Free conversation with the assistant (T-092, RF-30, v2.6, D24).
  *
  * A chat outside the capture flow, reachable from any active session: user and
  * assistant bubbles, a free-text input and the visible loading per IA call
- * (RNF-3). The transcript lives in memory only — nothing is persisted (D16) —
+ * (RNF-3). The transcript lives in memory only — nothing is persisted (D24) —
  * so it is lost when the page is closed or reloaded, and "Limpiar
  * conversación" simply empties it. When the assistant is down (503, RNF-1,
  * case 32) the backend message is shown together with the "Reintentar" action,
@@ -45,7 +45,7 @@ export class Conversacion {
   private readonly chat = inject(ConversacionService);
   private readonly scrollEl = viewChild<HTMLElement>('scroll');
 
-  /** Client-side transcript (in memory only; D16). */
+  /** Client-side transcript (in memory only; D24). */
   protected readonly transcript = signal<MensajeUI[]>([]);
 
   protected readonly cargando = this.chat.cargando;
@@ -82,7 +82,7 @@ export class Conversacion {
     this.limpiando.set(true);
   }
 
-  /** Confirms the clearing of the in-memory conversation (D16). */
+  /** Confirms the clearing of the in-memory conversation (D24). */
   protected confirmarLimpiar(): void {
     this.limpiando.set(false);
     this.transcript.set([]);

@@ -14,11 +14,11 @@ export interface RespuestaChat {
 }
 
 /**
- * Free-conversation API client (T-092, RF-30, v2.6, D16).
+ * Free-conversation API client (T-092, RF-30, v2.6, D24).
  *
  * The single `HttpClient` wrapper for `POST /assistant/chat` (Angular
  * guidelines §5). The conversation is client-side only (nothing is persisted,
- * D16): the screen owns the transcript and sends the whole history with each
+ * D24): the screen owns the transcript and sends the whole history with each
  * call; the service just runs the round-trip with the visible loading flag
  * (RNF-3) and lets the 503 (RNF-1, case 32) propagate so the screen can
  * offer the retry.

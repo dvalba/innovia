@@ -11,7 +11,7 @@ address/model, the admin seed, CORS) so the application runs on any machine
 without exporting variables; the real environment (and the test
 `monkeypatch`/subprocess envs) always wins over it.
 
-The inference-service variables (`INNOV_ASSISTANT_*`) are engine-agnostic: they
+The inference-service variables (`LLM_*`) are engine-agnostic: they
 point at any OpenAI-compatible endpoint (a local server or an online provider),
 so switching model or engine never requires a code change.
 """
@@ -94,11 +94,11 @@ class Settings:
 
     def __init__(
         self,
-        assistant_base_url: str | None = None,
-        assistant_model: str | None = None,
-        assistant_timeout: int | None = None,
-        assistant_api_key: str | None = None,
-        assistant_chat_extra: dict | None = None,
+        llm_base_url: str | None = None,
+        llm_model: str | None = None,
+        llm_timeout: int | None = None,
+        llm_api_key: str | None = None,
+        llm_chat_extra: dict | None = None,
         data_dir: str | None = None,
         cors_origins: list[str] | None = None,
         session_ttl_minutes: int | None = None,
@@ -113,23 +113,23 @@ class Settings:
         # Engine-agnostic inference-service configuration: any OpenAI-compatible
         # endpoint (local server or online provider). Switching model/engine is
         # a change here (or in `backend/.env`), never in code.
-        self.assistant_base_url = assistant_base_url if assistant_base_url is not None else _read_str(
-            "INNOV_ASSISTANT_BASE_URL", "http://localhost:8000"
+        self.llm_base_url = llm_base_url if llm_base_url is not None else _read_str(
+            "LLM_BASE_URL", "http://localhost:8000"
         )
-        self.assistant_model = assistant_model if assistant_model is not None else _read_str(
-            "INNOV_ASSISTANT_MODEL", ""
+        self.llm_model = llm_model if llm_model is not None else _read_str(
+            "LLM_MODEL", ""
         )
-        self.assistant_timeout = assistant_timeout if assistant_timeout is not None else _read_int(
-            "INNOV_ASSISTANT_TIMEOUT", 60
+        self.llm_timeout = llm_timeout if llm_timeout is not None else _read_int(
+            "LLM_TIMEOUT", 60
         )
         # Optional `Bearer` token, only needed by online providers.
-        self.assistant_api_key = assistant_api_key if assistant_api_key is not None else _lookup(
-            "INNOV_ASSISTANT_API_KEY"
+        self.llm_api_key = llm_api_key if llm_api_key is not None else _lookup(
+            "LLM_API_KEY"
         )
         # Optional engine-specific chat-completion parameters (a JSON object),
         # e.g. vLLM's `{"chat_template_kwargs": {"enable_thinking": false}}`.
-        self.assistant_chat_extra = assistant_chat_extra if assistant_chat_extra is not None else _read_json(
-            "INNOV_ASSISTANT_CHAT_EXTRA"
+        self.llm_chat_extra = llm_chat_extra if llm_chat_extra is not None else _read_json(
+            "LLM_CHAT_EXTRA"
         )
         self.data_dir = pathlib.Path(data_dir) if data_dir is not None else pathlib.Path(
             _read_str("INNOV_DATA_DIR", "data")

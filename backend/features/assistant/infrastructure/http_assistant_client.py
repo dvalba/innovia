@@ -7,7 +7,7 @@ llama.cpp) or an online provider — through the same two endpoints:
   - generation via ``POST /v1/chat/completions`` (OpenAI chat shape), reading
     the answer from ``choices[0].message.content``.
 
-Switching engine or model is a configuration change (the ``INNOV_ASSISTANT_*``
+Switching engine or model is a configuration change (the ``LLM_*``
 variables in `shared/config/settings.py`), never a code change: the base URL
 and the model name are injected, and an optional `api_key` (online providers)
 and an optional `extra_body` (engine-specific tuning, e.g. vLLM's

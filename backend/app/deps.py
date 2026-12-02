@@ -101,15 +101,15 @@ def get_assistant_client() -> HttpAssistantClient:
 
     The client is engine-agnostic: it speaks the OpenAI-compatible API, so the
     deployment (local server or online provider) is fixed entirely by the
-    `INNOV_ASSISTANT_*` settings — the base URL, the model, the optional
+    `LLM_*` settings — the base URL, the model, the optional
     `api_key` and the optional engine-specific `extra_body`.
     """
     return HttpAssistantClient(
-        settings.assistant_base_url,
-        settings.assistant_model,
-        timeout=float(settings.assistant_timeout),
-        api_key=settings.assistant_api_key,
-        extra_body=settings.assistant_chat_extra,
+        settings.llm_base_url,
+        settings.llm_model,
+        timeout=float(settings.llm_timeout),
+        api_key=settings.llm_api_key,
+        extra_body=settings.llm_chat_extra,
     )
 
 

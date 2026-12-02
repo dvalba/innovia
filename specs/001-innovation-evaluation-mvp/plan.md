@@ -37,7 +37,7 @@ Cada sección incluye una **Trazabilidad RF** que asigna explícitamente los req
 > (RF-19). Desacople del motor de inferencia (D2): el cliente es **agnóstico del motor**
 > (`HttpAssistantClient`, OpenAI-compatible), `api_key` opcional (proveedores online) y `extra_body`
 > opcional (ajustes por motor, p. ej. `enable_thinking`); la configuración del servicio pasa a las
-> variables `INNOV_ASSISTANT_*` (plantilla documentada en `backend/.env.example`) — cambiar de motor
+> variables `LLM_*` (plantilla documentada en `backend/.env.example`) — cambiar de motor
 > o de modelo es configuración, nunca código.
 
 ---
@@ -1447,7 +1447,7 @@ func NOTIFICAR_CALIBRACION_PENDIENTE(idea):                    # RF-27/RF-18 (tr
 | # | Decisión adoptada | Alternativa(s) descartada(s) | Motivo |
 |---|---|---|---|
 | D1 | **Persistencia por JSON** (abstracción estándar en `shared/utils/persistence.py`), un archivo JSON por entidad / ruta | BD relacional (SQLite / PostgreSQL), ORM (SQLAlchemy) | Constitución §6.1 prohíbe dependencias externas ajenas a fastapi/pydantic/uvicorn/pytest; `sqlite3` (stdlib) fue descartado por falta de un ecosistema de esquema JSON nativo y para mantener la capa `infrastructure` sin librerías ajenas. El JSON por ruta satisface el alcance del MVP. Se deja documentado como sustitución futura. |
-| D2 | **Cliente de inferencia nativo y agnóstico del motor** (stdlib `urllib`, API OpenAI-compatible) | Librería cliente de Ollama, `requests`, `httpx` | Constitución §6.1: solo stdlib + dependencias base. La llamada es un POST HTTP simple (modelo + mensajes) a **cualquier servicio OpenAI-compatible** (vLLM, Ollama, llama.cpp local o proveedor online), resoluble sin paquete. `api_key` opcional (online) y `extra_body` opcional (ajustes por motor); cambiar de motor o de modelo es un cambio de configuración (`INNOV_ASSISTANT_*`, `backend/.env`), nunca de código. |
+| D2 | **Cliente de inferencia nativo y agnóstico del motor** (stdlib `urllib`, API OpenAI-compatible) | Librería cliente de Ollama, `requests`, `httpx` | Constitución §6.1: solo stdlib + dependencias base. La llamada es un POST HTTP simple (modelo + mensajes) a **cualquier servicio OpenAI-compatible** (vLLM, Ollama, llama.cpp local o proveedor online), resoluble sin paquete. `api_key` opcional (online) y `extra_body` opcional (ajustes por motor); cambiar de motor o de modelo es un cambio de configuración (`LLM_*`, `backend/.env`), nunca de código. |
 | D3 | **Sesiones por token (portador)** almacenado en `infrastructure/token_store.py` | JWT firmado (requiere `pyjwt`), cookies de sesión propias del servidor | `pyjwt` está fuera de las dependencias permitidas (§6.1). Un token opaco con store propio evita la dependencia y cumple RF-1 (login/logout/sesiones). |
 | D4 | **No hay borradores** | Borrador persistente de conversación/idea | Decisión explícita de la spec (RF-6/RF-7, §8.5, caso 7): la idea existe solo al registrar. Simplifica el modelo: `IdeaVersion` solo para versiones IA ya registradas. |
 | D5 | **Refinamiento bajo demanda (régimen perezoso)** | Tarea/worker de fondo que vigila la IA | Decisión #4 de la spec: verifica al iniciar sesión, al iniciar captura, al pedir mejora, al abrir idea pendiente. Elimina un componente de orquestación persistente; no añade dependencias de programación (cero nuevas). |

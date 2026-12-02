@@ -49,19 +49,19 @@ def test_settings_reads_environment_variables(monkeypatch) -> None:
 
     # Engine-agnostic variables: the same keys point at any OpenAI-compatible
     # endpoint (a local server or an online provider).
-    monkeypatch.setenv("INNOV_ASSISTANT_BASE_URL", "http://inference.internal:8000")
-    monkeypatch.setenv("INNOV_ASSISTANT_MODEL", "test-model")
-    monkeypatch.setenv("INNOV_ASSISTANT_TIMEOUT", "45")
-    monkeypatch.setenv("INNOV_ASSISTANT_API_KEY", "sk-test")
+    monkeypatch.setenv("LLM_BASE_URL", "http://inference.internal:8000")
+    monkeypatch.setenv("LLM_MODEL", "test-model")
+    monkeypatch.setenv("LLM_TIMEOUT", "45")
+    monkeypatch.setenv("LLM_API_KEY", "sk-test")
     monkeypatch.setenv(
-        "INNOV_ASSISTANT_CHAT_EXTRA", '{"chat_template_kwargs": {"enable_thinking": false}}'
+        "LLM_CHAT_EXTRA", '{"chat_template_kwargs": {"enable_thinking": false}}'
     )
     settings = Settings()
-    assert settings.assistant_base_url == "http://inference.internal:8000"
-    assert settings.assistant_model == "test-model"
-    assert settings.assistant_timeout == 45
-    assert settings.assistant_api_key == "sk-test"
-    assert settings.assistant_chat_extra == {"chat_template_kwargs": {"enable_thinking": False}}
+    assert settings.llm_base_url == "http://inference.internal:8000"
+    assert settings.llm_model == "test-model"
+    assert settings.llm_timeout == 45
+    assert settings.llm_api_key == "sk-test"
+    assert settings.llm_chat_extra == {"chat_template_kwargs": {"enable_thinking": False}}
 
 
 def test_settings_chat_extra_is_none_when_unset_or_invalid(monkeypatch) -> None:
@@ -70,12 +70,12 @@ def test_settings_chat_extra_is_none_when_unset_or_invalid(monkeypatch) -> None:
     from shared.config.settings import Settings
 
     monkeypatch.setattr(settings_module, "_ENV_FILE_VALUES", {})
-    monkeypatch.delenv("INNOV_ASSISTANT_CHAT_EXTRA", raising=False)
-    assert Settings().assistant_chat_extra is None
-    monkeypatch.setenv("INNOV_ASSISTANT_CHAT_EXTRA", "not-json")
-    assert Settings().assistant_chat_extra is None
-    monkeypatch.setenv("INNOV_ASSISTANT_CHAT_EXTRA", "[1, 2]")
-    assert Settings().assistant_chat_extra is None
+    monkeypatch.delenv("LLM_CHAT_EXTRA", raising=False)
+    assert Settings().llm_chat_extra is None
+    monkeypatch.setenv("LLM_CHAT_EXTRA", "not-json")
+    assert Settings().llm_chat_extra is None
+    monkeypatch.setenv("LLM_CHAT_EXTRA", "[1, 2]")
+    assert Settings().llm_chat_extra is None
 
 
 def test_settings_default_values(monkeypatch) -> None:
@@ -86,7 +86,7 @@ def test_settings_default_values(monkeypatch) -> None:
     # The code defaults under test are independent of the local backend/.env.
     monkeypatch.setattr(settings_module, "_ENV_FILE_VALUES", {})
     settings = Settings()
-    assert settings.assistant_timeout == 60
-    assert settings.assistant_base_url.endswith(":8000")
-    assert isinstance(settings.assistant_model, str)
-    assert settings.assistant_api_key is None
+    assert settings.llm_timeout == 60
+    assert settings.llm_base_url.endswith(":8000")
+    assert isinstance(settings.llm_model, str)
+    assert settings.llm_api_key is None

@@ -1,10 +1,10 @@
-"""Free-chat endpoint tests (T-091, RF-30; v2.6, D16).
+"""Free-chat endpoint tests (T-091, RF-30; v2.6, D24).
 
 Covers `POST /assistant/chat`: 200 `{"reply"}` with a live assistant for ANY
 active session (no role guard — tested with an `especialista`), 401 without a
 session, 422 for a malformed conversation (`details.problems`), 503 when the
 assistant is down (RNF-1, case 32) and the company-context grounding (RF-22,
-case 24). Nothing is persisted (D16): no capture conversation, idea or draft.
+case 24). Nothing is persisted (D24): no capture conversation, idea or draft.
 """
 
 from datetime import datetime
@@ -19,7 +19,7 @@ from features.auth.infrastructure.token_store import TokenStore
 from features.capture.infrastructure.conversation_store import ConversationStore
 from features.org.infrastructure.org_store import OrgStore
 from shared.utils.password import hash_password
-from tests.conftest import InMemoryDirectory, InMemoryStore, OllamaMock
+from tests.conftest import AssistantMock, InMemoryDirectory, InMemoryStore
 
 USER = "u_luis"
 
@@ -42,7 +42,7 @@ def env():
         "passwordHash": hash_password("clave123"),
         "shouldChangePassword": False,
     })
-    mock = OllamaMock()
+    mock = AssistantMock()
     mock.respond = lambda prompt: REPLY
     token_store = TokenStore(InMemoryStore(), ttl_minutes=480, now_factory=datetime.now)
     conversation_store = ConversationStore(InMemoryStore())
@@ -184,13 +184,13 @@ def test_chat_with_a_down_assistant_is_503(env, api_client: TestClient) -> None:
     assert env.mock.prompts == []
 
 
-# -- no persistence (D16) ---------------------------------------------------------
+# -- no persistence (D24) ---------------------------------------------------------
 
 
 def test_chat_persists_nothing(env, api_client: TestClient) -> None:
     response = api_client.post("/assistant/chat", json=_payload(), headers=_headers(env, USER))
 
     assert response.status_code == 200
-    # D16: no capture conversation, idea or draft is created by the chat.
+    # D24: no capture conversation, idea or draft is created by the chat.
     assert env.conversation_store.list() == []
     assert env.org_store.get() is None

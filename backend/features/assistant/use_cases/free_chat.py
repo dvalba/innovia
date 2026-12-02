@@ -1,4 +1,4 @@
-"""Free conversation with the assistant (RF-30, RF-22; v2.6, D16).
+"""Free conversation with the assistant (RF-30, RF-22; v2.6, D24).
 
 `free_chat` is the single IA call behind `POST /assistant/chat`: the user
 chats with the assistant OUTSIDE the capture flow (idea suggestions, help to
@@ -7,7 +7,7 @@ develop them, questions about how to use the platform). The conversation
 the prompt together with the company-context document (RF-22, case 24). The
 reply is a natural-language Spanish text.
 
-NOTHING is persisted (D16): no capture conversation, no idea, no draft — the
+NOTHING is persisted (D24): no capture conversation, no idea, no draft — the
 conversation lives only in the client's view and the use case takes no store.
 When the assistant is down (no client, `ping()` false or
 `AssistantUnavailable` in `generate`) it raises `AssistantUnavailable`
@@ -84,7 +84,7 @@ def free_chat(
 
     Raises `ValidationFailed` (422) for a malformed conversation and
     `AssistantUnavailable` (503, Spanish message) when the assistant cannot be
-    reached or returns nothing (RNF-1, case 32). Never touches any store (D16).
+    reached or returns nothing (RNF-1, case 32). Never touches any store (D24).
     """
     clean = _validate_messages(messages)
     if assistant is None:

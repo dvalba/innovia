@@ -12,7 +12,7 @@
 #   BACKEND_PORT   puerto del backend   (default: 8000)
 #   FRONTEND_PORT  puerto del frontend  (default: 4200)
 #
-# Las variables del backend (INNOV_ADMIN_PASSWORD, INNOV_ASSISTANT_BASE_URL, …) se
+# Las variables del backend (INNOV_ADMIN_PASSWORD, LLM_BASE_URL, …) se
 # heredan del entorno o de `backend/.env` — no hace falta exportarlas aquí.
 #
 # La primera vez crea `backend/.venv` e instala las dependencias, y corre

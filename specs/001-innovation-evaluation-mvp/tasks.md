@@ -53,7 +53,7 @@
 > lo ya capturado cuando el contexto no está definido; el array vacío queda solo como degradación de
 > último recurso (D7). Además, el cliente de inferencia queda **desacoplado del motor** (D2 plan
 > v1.4): API OpenAI-compatible, `api_key` y `extra_body` opcionales, configuración en
-> `INNOV_ASSISTANT_*` (`backend/.env.example`). La conversación libre y los chips quedan registrados
+> `LLM_*` (`backend/.env.example`). La conversación libre y los chips quedan registrados
 > en la **Fase 9 / G23** (T-091 y T-092); los controles admin amplían el alcance de las tareas ya
 > existentes de debate y enlace (RF-19/RF-24, G18/G22).
 
@@ -88,7 +88,7 @@
 - [x] **[T-001] Backend: esqueleto FastAPI, estructura por features y config**
   - **Covers:** RF-1..RF-20 (estructura plan §1.2)
   - **Dependencias:** Ninguna
-  - **Hecho cuando:** Existe `backend/app/main.py` con la instancia de FastAPI, CORS y registro de routers (huecos por feature); estructura `backend/{app,shared,features/{auth,capture,ideas,assistant,validation,users,notifications}}` con las subcapas `domain/use_cases/infrastructure/routers` y `__init__.py` de cada paquete; `shared/config/settings.py` lee de variables de entorno (`INNOV_ASSISTANT_BASE_URL`, `INNOV_ASSISTANT_MODEL`, `INNOV_ASSISTANT_TIMEOUT=60`, y las opcionales `INNOV_ASSISTANT_API_KEY`/`INNOV_ASSISTANT_CHAT_EXTRA`) y expone un objeto `settings` tipado; `ruff check .` pasa.
+  - **Hecho cuando:** Existe `backend/app/main.py` con la instancia de FastAPI, CORS y registro de routers (huecos por feature); estructura `backend/{app,shared,features/{auth,capture,ideas,assistant,validation,users,notifications}}` con las subcapas `domain/use_cases/infrastructure/routers` y `__init__.py` de cada paquete; `shared/config/settings.py` lee de variables de entorno (`LLM_BASE_URL`, `LLM_MODEL`, `LLM_TIMEOUT=60`, y las opcionales `LLM_API_KEY`/`LLM_CHAT_EXTRA`) y expone un objeto `settings` tipado; `ruff check .` pasa.
 
 - [x] **[T-002] Backend: manejo global de excepciones y formato de errores unificado**
   - **Covers:** RF-1, RF-16 (errores), RNF-9
@@ -440,7 +440,7 @@
 - [x] **[T-063] Integración: captura asistida e2e con IA real (mock en tests, real en smoke)**
   - **Covers:** RF-2..RF-6, RF-4
   - **Dependencias:** [T-062], [T-043]
-  - **Hecho cuando:** Con el servicio de inferencia corriendo (settings reales `INNOV_ASSISTANT_*`, no mock), el flujo completo desde la UI: nueva idea → conversación (orden fijo, opciones rápidas generadas por turno D7, título sugerido con Aceptar/Otra/Escribir) → resumen editable → confirmación → idea EN_DESARROLLO origen `asistida` visible en "Mis ideas"; los tests de API que usan `assistant_mock` simulan las respuestas de generación de forma determinista (`pytest -q` verde); el smoke manual queda registrado con capturas/pasos en la tarea.
+  - **Hecho cuando:** Con el servicio de inferencia corriendo (settings reales `LLM_*`, no mock), el flujo completo desde la UI: nueva idea → conversación (orden fijo, opciones rápidas generadas por turno D7, título sugerido con Aceptar/Otra/Escribir) → resumen editable → confirmación → idea EN_DESARROLLO origen `asistida` visible en "Mis ideas"; los tests de API que usan `assistant_mock` simulan las respuestas de generación de forma determinista (`pytest -q` verde); el smoke manual queda registrado con capturas/pasos en la tarea.
 
 - [x] **[T-064] Integración: contingencia e2e (IA caída al inicio y a mitad de conversación)**
   - **Covers:** RF-7, RNF-1, RNF-3, RNF-10, casos 1, 2, 3

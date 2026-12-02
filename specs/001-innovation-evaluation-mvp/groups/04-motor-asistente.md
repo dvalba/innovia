@@ -5,7 +5,7 @@ servicio de inferencia **compatible con OpenAI** (agnóstico del motor: vLLM, Ol
 local o proveedor online) con timeout/reintento, y el dominio de prompts y reglas de
 refinamiento. Backend puro, testeable en aislamiento con un servidor HTTP simulado; desbloquea
 captura (G08), mejora (G06), asistente (G13) y el E2E real (G15). Cambiar de motor o de modelo
-es un cambio de configuración (`INNOV_ASSISTANT_*` en `backend/.env`), nunca de código.
+es un cambio de configuración (`LLM_*` en `backend/.env`), nunca de código.
 
 > Puede ejecutarse en paralelo desde ya: solo depende de núcleo ya hecho (T-001, T-002, T-007).
 

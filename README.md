@@ -40,8 +40,8 @@ make build          # build de producción del frontend
 Copia `backend/.env.example` a `backend/.env` (plantilla documentada: es la única fuente
 de verdad de la configuración) y ajusta:
 
-- `INNOV_ASSISTANT_BASE_URL` y `INNOV_ASSISTANT_MODEL`: el endpoint (local u online) y el modelo.
-- `INNOV_ASSISTANT_API_KEY`: solo para proveedores online.
+- `LLM_BASE_URL` y `LLM_MODEL`: el endpoint (local u online) y el modelo.
+- `LLM_API_KEY`: solo para proveedores online.
 - `INNOV_ADMIN_USERNAME` / `INNOV_ADMIN_PASSWORD`: administrador inicial sembrado en el
   primer arranque (por defecto `admin` / `admin123`; cámbialo).
 

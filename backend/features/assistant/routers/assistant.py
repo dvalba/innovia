@@ -13,7 +13,7 @@ Endpoints:
 response reflects the real pass; the internal on-demand triggers (login,
 capture start, improvement request — plan §4.5) execute the same check in
 the background without blocking their main response (RF-11). `/chat` accepts
-ANY active session (no role guard, v2.6) and persists nothing (D16).
+ANY active session (no role guard, v2.6) and persists nothing (D24).
 """
 
 from fastapi import APIRouter
@@ -47,7 +47,7 @@ def check_endpoint(session: ProponentDep, check: AssistantCheckDep) -> dict:
 
 
 class ChatRequest(BaseModel):
-    """The client-owned conversation so far (RF-30; never persisted, D16).
+    """The client-owned conversation so far (RF-30; never persisted, D24).
 
     `messages` are the turns `{author: "usuario"|"asistente", text: str}`,
     first to last; the domain use case validates them (422
@@ -69,7 +69,7 @@ def chat_endpoint(
     Any active session may chat (proponente/especialista/admin, no role
     guard). The reply is a natural-language Spanish text grounded on the
     current company context (RF-22, case 24) and the conversation so far.
-    Nothing is persisted: no capture conversation, idea or draft (D16); a
+    Nothing is persisted: no capture conversation, idea or draft (D24); a
     down assistant is a 503 (RNF-1, case 32) so the client can retry without
     losing the conversation.
     """
