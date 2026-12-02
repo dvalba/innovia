@@ -6,7 +6,9 @@ de la ampliación de alcance v2.1** (G17–G18), las **5 tareas backend de la am
 captura v2.3** (G21), las **2 tareas de la ampliación v2.4** (G22) y las **2 tareas de la
 ampliación v2.6** (G23) en **23 grupos de
 desarrollo vertical**, cada uno con **máximo 5 tareas**, conectando el backend con su
-respectiva vista de frontend de extremo a extremo.
+respectiva vista de frontend de extremo a extremo. Las **11 tareas de núcleo del v2.0**
+(T-001..T-003, T-007, T-008, T-010..T-015) no entran en el tablero vertical; están en
+`tasks.md` (92 en total).
 
 ## Orden recomendado (secuencia crítica)
 
@@ -18,7 +20,7 @@ respectiva vista de frontend de extremo a extremo.
 | 01 | [`01-nucleo-frontend.md`](01-nucleo-frontend.md) | Shell Angular, interceptores, sesión, modelos TS | T-004, T-005, T-006, T-009 | 4 | 4/4 | ✅ |
 | 02 | [`02-autenticacion-e2e.md`](02-autenticacion-e2e.md) | Router `/users` + login, cambio forzado, cierre, guards por rol | T-016, T-037, T-038, T-039 | 4 | 4/4 | ✅ |
 | 03 | [`03-admin-usuarios-e2e.md`](03-admin-usuarios-e2e.md) | Panel `/admin` + matriz de roles + e2e usuarios/roles | T-053, T-054, T-067 | 3 | 3/3 | ✅ |
-| 04 | [`04-motor-ollama.md`](04-motor-ollama.md) | Cliente Ollama stdlib + prompts/reglas (solo BE; puede ir en paralelo) | T-059, T-060 | 2 | 2/2 | ✅ |
+| 04 | [`04-motor-asistente.md`](04-motor-asistente.md) | Cliente de inferencia stdlib (OpenAI-compatible, agnóstico del motor) + prompts/reglas (solo BE; puede ir en paralelo) | T-059, T-060 | 2 | 2/2 | ✅ |
 | 05 | [`05-idea-dominio-y-store.md`](05-idea-dominio-y-store.md) | `Idea` + validación + máquina de estados + `idea_store` | T-017, T-018, T-019 | 3 | 3/3 | ✅ |
 | 06 | [`06-idea-casos-uso-y-router.md`](06-idea-casos-uso-y-router.md) | UC crear/editar/publicar/listar + router `/ideas` + mejora asistida | T-020, T-021, T-022, T-023, T-024 | 5 | 5/5 | ✅ |
 | 07 | [`07-captura-dominio-y-procesamiento.md`](07-captura-dominio-y-procesamiento.md) | Conversación: reglas, store, inicio, procesamiento, título | T-025, T-026, T-027, T-028, T-029 | 5 | 5/5 | ✅ |
@@ -29,7 +31,7 @@ respectiva vista de frontend de extremo a extremo.
 | 12 | [`12-validacion-catalogo-campana.md`](12-validacion-catalogo-campana.md) | Cola+panel validar/rechazar + catálogo público + campana | T-051, T-052, T-055 | 3 | 3/3 | ✅ |
 | 13 | [`13-asistente-check.md`](13-asistente-check.md) | UC asistente (refinamiento, cola) + `/assistant/check` + disparadores | T-061, T-062 | 2 | 2/2 | ✅ |
 | 14 | [`14-cierre-backend-components.md`](14-cierre-backend-components.md) | Verificación transversal BE + `confirm-dialog` + `idea-card` en shared | T-036, T-056 | 2 | 2/2 | ✅ |
-| 15 | [`15-e2e-ollama-real.md`](15-e2e-ollama-real.md) | E2E con Ollama real: captura, contingencia, clarificación, validación | T-063, T-064, T-065, T-066 | 4 | 4/4 | ✅ |
+| 15 | [`15-e2e-ia-real.md`](15-e2e-ia-real.md) | E2E con IA real (servicio de inferencia): captura, contingencia, clarificación, validación | T-063, T-064, T-065, T-066 | 4 | 4/4 | ✅ |
 | 16 | [`16-accesibilidad-build-cierre.md`](16-accesibilidad-build-cierre.md) | Accesibilidad + build/guías + verificación spec §9 | T-057, T-058, T-068 | 3 | 3/3 | ✅ |
 | 17 | [`17-contexto-recursos.md`](17-contexto-recursos.md) | Contexto de empresa administrable + inyección en todos los prompts + retirada de *Recursos estimados* (6 campos, D11) | T-069, T-070, T-071, T-075, T-076 | 5 | 5/5 | ✅ |
 | 18 | [`18-debate-evaluacion-catalogo.md`](18-debate-evaluacion-catalogo.md) | Debate (30 días, @asistant, cierre+resumen) + evaluación IA 5 criterios al cerrarse el debate + catálogo compacto con detalle | T-072, T-073, T-074, T-077, T-078 | 5 | 5/5 | ✅ |
@@ -65,8 +67,8 @@ la ampliación v2.6).
    (notificaciones); alimenta `refine-view` (G11) que lo dispara.
 8. **G14 (cierres transversales):** verificación **antes** de G15; `T-036` solo tiene sentido con
    todas las features de backend presentes (G06, G08, G10, G13).
-9. **G15/G16 (E2E real + cierre de spec):** último. No añaden producción: ejercitan con Ollama
-   real y certifican los 13 criterios del spec §9.
+9. **G15/G16 (E2E real + cierre de spec):** último. No añaden producción: ejercitan con IA real
+   (servicio de inferencia) y certifican los 13 criterios del spec §9.
 
 ## Riesgos de secuencia
 

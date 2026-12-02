@@ -19,11 +19,11 @@ def test_fixture_make_store_roundtrip(make_store) -> None:
     assert store.load() == {"a": 1, "b": 2}
 
 
-def test_fixture_ollama_mock_available_and_down(ollama_mock) -> None:
-    assert ollama_mock.ping() is True
-    assert ollama_mock.generate("hello") == "test response"
+def test_fixture_assistant_mock_available_and_down(assistant_mock) -> None:
+    assert assistant_mock.ping() is True
+    assert assistant_mock.generate("hello") == "test response"
 
-    ollama_mock.available = False
-    assert ollama_mock.ping() is False
+    assistant_mock.available = False
+    assert assistant_mock.ping() is False
     with pytest.raises(AssistantUnavailable):
-        ollama_mock.generate("hello")
+        assistant_mock.generate("hello")

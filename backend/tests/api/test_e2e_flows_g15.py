@@ -2,7 +2,7 @@
 
 Cierra los cuatro viajes completos sobre una única superficie API en vivo
 (TestClient + stores en memoria) con el asistente simulado determinista
-(`OllamaMock`, T-007) y la cola de refinamiento REAL compuesta por
+(`AssistantMock`, T-007) y la cola de refinamiento REAL compuesta por
 `get_assistant_check` (como hace `test_assistant_api.py`), sin tocar código de
 producción:
 
@@ -22,16 +22,19 @@ producción:
     con comentario + `IDEA_REJECTED`; autovalidación con rastro (caso 9); el
     contador de la campana refleja cada evento y solo esos.
 
-Smoke manual (Ollama corriendo, registrado en la entrega):
-  1. `ollama serve` (m modelo del proyecto) + backend con los stores JSON;
+Smoke manual (servicio de inferencia corriendo, registrado en la entrega; el
+motor y el modelo se fijan en `backend/.env` vía `INNOV_ASSISTANT_*` —
+históricamente un vLLM local):
+  1. el servicio de inferencia levantado (modelo del proyecto) + backend con
+     los stores JSON;
   2. login de un proponente → /captura: completar la conversación con la
      narrativa y los chips, probar Aceptar / Otra / Escribir en el turno de
      título y confirmar el resumen corregido;
-  3. detener Ollama de forma súbita (y al inicio) y verificar el aviso manual,
-     el prellenado y la captura manual completa;
-  4. con la IA caída crear una idea manual, levantar Ollama, volver a entrar
-     y verificar la notificación `IDEA_REFINED` y el refine-view (aceptar y
-     ajustar);
+  3. detener el servicio de forma súbita (y al inicio) y verificar el aviso
+     manual, el prellenado y la captura manual completa;
+  4. con la IA caída crear una idea manual, levantar el servicio, volver a
+     entrar y verificar la notificación `IDEA_REFINED` y el refine-view
+     (aceptar y ajustar);
   5. solicitar publicación, validar/rechazar con un especialista (y con
      autovalidación) y comprobar el catálogo público y la campana.
 """
@@ -52,7 +55,7 @@ from features.ideas.infrastructure.idea_store import IdeaStore
 from features.notifications.infrastructure.notification_store import NotificationStore
 from features.org.infrastructure.org_store import OrgStore
 from shared.utils.password import hash_password
-from tests.conftest import InMemoryDirectory, InMemoryStore, OllamaMock, turn_options_json
+from tests.conftest import AssistantMock, InMemoryDirectory, InMemoryStore, turn_options_json
 
 PROPOSER = "u_ana"
 SPECIALIST = "u_esp"
@@ -97,7 +100,7 @@ def env():
     })
     ledger = IdeaStore(InMemoryStore(), InMemoryStore())
     notifications = NotificationStore(InMemoryStore())
-    mock = OllamaMock()
+    mock = AssistantMock()
     token_store = TokenStore(InMemoryStore(), ttl_minutes=480, now_factory=datetime.now)
     conversations = ConversationStore(InMemoryStore())
     org_store = OrgStore(InMemoryStore())

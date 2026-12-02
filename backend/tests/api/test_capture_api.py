@@ -28,7 +28,7 @@ Covers the proponent surface of `/capture`:
   - guards: 401 without session, 403 for other roles.
 
 The `auth` fixture injects in-memory stores and a programmable assistant
-mock by default (deterministic, no network to the local Ollama).
+mock by default (deterministic, no network to the local inference service).
 """
 
 import json
@@ -47,9 +47,9 @@ from features.ideas.infrastructure.idea_store import IdeaStore
 from features.org.infrastructure.org_store import OrgStore
 from shared.utils.password import hash_password
 from tests.conftest import (
+    AssistantMock,
     InMemoryDirectory,
     InMemoryStore,
-    OllamaMock,
     options_for_label,
     turn_options_json,
 )
@@ -58,11 +58,11 @@ PROPOSER = "u_ana"
 
 
 class ProgrammableMock:
-    """`OllamaMock` whose extraction/titling replies are programmed in-place
+    """`AssistantMock` whose extraction/titling replies are programmed in-place
     (the prompt markers are the same the unit tests use)."""
 
     def __init__(self, available: bool = True) -> None:
-        self.inner = OllamaMock(available=available)
+        self.inner = AssistantMock(available=available)
         self.extract: dict = {}
         self.title = "Flujo digital de compras"
 

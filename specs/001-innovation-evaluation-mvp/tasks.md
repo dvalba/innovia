@@ -1,7 +1,7 @@
 # Tareas de Implementación — Innov-IA MVP
 
 **Documento:** specs/001-innovation-evaluation-mvp/tasks.md
-**Depende de:** `specs/001-innovation-evaluation-mvp/spec.md` (v2.6 — conversación libre con el asistente y chips de captura sin contexto de empresa, autorizada por el propietario), `specs/001-innovation-evaluation-mvp/plan.md` (v1.3) y `docs/CONSTITUTION.md`
+**Depende de:** `specs/001-innovation-evaluation-mvp/spec.md` (v2.6 — controles admin del debate, enlace al debate desde *Mis ideas*, conversación libre con el asistente y chips de captura sin contexto de empresa, autorizada por el propietario), `specs/001-innovation-evaluation-mvp/plan.md` (v1.4) y `docs/CONSTITUTION.md`
 **Naturaleza:** Desglose de implementación en tareas atómicas (20–30 min cada una). Una tarea NO se marca como hecha hasta cumplir su criterio "Hecho cuando".
 
 > **Ampliación de alcance (v2.1):** el propietario del producto incorporó al MVP el debate de las
@@ -38,15 +38,24 @@
 > y el rastro `Debate.adjustments`/`deadlineHistory`. Quedan registradas en la **Fase 8 / G22** (T-089 y
 > siguientes).
 
-> **Ampliación de alcance (v2.6):** el propietario del producto autoriza: (1) **conversación libre
-> con el asistente** (RF-30, casos 32–33, D16, D24): una nueva vista para **todo usuario con sesión
+> **Ampliación de alcance (v2.6):** el propietario del producto autoriza tres **controles del
+> administrador** sobre el debate de cada idea publicada (RF-24): **cierre inmediato** (mismo
+> pipeline de cierre que el del plazo, auditado con quién y cuándo), **fecha de cierre concreta**
+> (solo el día, válida aunque sea pasada) y **reapertura** del debate cerrado (conserva hilo y
+> resumen; refija el plazo si ya venció) — `POST/PUT /catalog/{id}/debate/admin/*`, solo rol admin;
+> el **enlace al debate público** desde el detalle de *Mis ideas* (RF-19); **conversación libre con
+> el asistente** (RF-30, casos 32–33, D16, D24): una nueva vista para **todo usuario con sesión
 > activa**, fuera del flujo de captura —lenguaje natural (español), enraizada en el contexto de
 > empresa vigente (RF-22) y en la conversación hasta el momento, **sin persistencia** (no genera
 > conversación de captura, idea ni borrador); con el asistente caído, 503 con aviso y reintento sin
-> perder la conversación (RNF-1); (2) **chips de captura sin contexto de empresa** (RF-5, caso 24):
+> perder la conversación (RNF-1); y **chips de captura sin contexto de empresa** (RF-5, caso 24):
 > las respuestas rápidas se siguen ofreciendo con **opciones genéricas y razonables** coherentes con
 > lo ya capturado cuando el contexto no está definido; el array vacío queda solo como degradación de
-> último recurso (D7). Quedan registradas en la **Fase 9 / G23** (T-091 y siguientes).
+> último recurso (D7). Además, el cliente de inferencia queda **desacoplado del motor** (D2 plan
+> v1.4): API OpenAI-compatible, `api_key` y `extra_body` opcionales, configuración en
+> `INNOV_ASSISTANT_*` (`backend/.env.example`). La conversación libre y los chips quedan registrados
+> en la **Fase 9 / G23** (T-091 y T-092); los controles admin amplían el alcance de las tareas ya
+> existentes de debate y enlace (RF-19/RF-24, G18/G22).
 
 > **Reglas de ejecución:**
 >
@@ -63,7 +72,7 @@
 | **1** | Setup / Core (infraestructura de ambos lados) |
 | **2** | Backend: FastAPI Clean Architecture (7 features en v2.0; 9 con `org`/`debate` de v2.1) |
 | **3** | Frontend: Angular 20+ features (6 features) |
-| **4** | Integración Ollama, e2e y cierre |
+| **4** | Integración IA (servicio de inferencia), e2e y cierre |
 | **5** | Ampliación de alcance v2.1: contexto de empresa, debate, evaluación IA, catálogo detalle, sin recursos (G17/G18) |
 | **6** | Ampliación de alcance v2.2: decisión final de calificación, umbrales, estados finales, reevaluación, cola en dos etapas, catálogo por zonas (G19/G20) |
 | **7** | Correcciones de captura v2.3: retoma de conversación RESUMEN con resumen editable y abandono explícito de la captura (G21) |
@@ -79,7 +88,7 @@
 - [x] **[T-001] Backend: esqueleto FastAPI, estructura por features y config**
   - **Covers:** RF-1..RF-20 (estructura plan §1.2)
   - **Dependencias:** Ninguna
-  - **Hecho cuando:** Existe `backend/app/main.py` con la instancia de FastAPI, CORS y registro de routers (huecos por feature); estructura `backend/{app,shared,features/{auth,capture,ideas,assistant,validation,users,notifications}}` con las subcapas `domain/use_cases/infrastructure/routers` y `__init__.py` de cada paquete; `shared/config/settings.py` lee de variables de entorno (`OLLAMA_BASE_URL`, `OLLAMA_MODEL`, `OLLAMA_TIMEOUT=60`) y expone un objeto `settings` tipado; `ruff check .` pasa.
+  - **Hecho cuando:** Existe `backend/app/main.py` con la instancia de FastAPI, CORS y registro de routers (huecos por feature); estructura `backend/{app,shared,features/{auth,capture,ideas,assistant,validation,users,notifications}}` con las subcapas `domain/use_cases/infrastructure/routers` y `__init__.py` de cada paquete; `shared/config/settings.py` lee de variables de entorno (`INNOV_ASSISTANT_BASE_URL`, `INNOV_ASSISTANT_MODEL`, `INNOV_ASSISTANT_TIMEOUT=60`, y las opcionales `INNOV_ASSISTANT_API_KEY`/`INNOV_ASSISTANT_CHAT_EXTRA`) y expone un objeto `settings` tipado; `ruff check .` pasa.
 
 - [x] **[T-002] Backend: manejo global de excepciones y formato de errores unificado**
   - **Covers:** RF-1, RF-16 (errores), RNF-9
@@ -106,10 +115,10 @@
   - **Dependencias:** [T-005]
   - **Hecho cuando:** `shared/services/session.service.ts` expone señales `sesionActiva`, `usuario` (username, nombre, área, contacto) y `roles`, con métodos `iniciar(token, usuario)`, `cerrar()` y `tieneRol(...roles)`; persistencia de la sesión en `localStorage` y recuperación al cargar; `ng build` pasa.
 
-- [x] **[T-007] Backend: fixture base de pruebas (conftest) con stores in-mem y Ollama mock**
+- [x] **[T-007] Backend: fixture base de pruebas (conftest) con stores in-mem y mock del asistente**
   - **Covers:** RF-1..RF-20 (plan §6.4)
   - **Dependencias:** [T-003]
-  - **Hecho cuando:** `backend/tests/conftest.py` provee fixtures `app`, `client` (TestClient), stores in-mem inyectados por override de dependencias y un `ollama_mock` configurable (disponible/down, latencia); los stores de archivo no se tocan en tests; `pytest -q` pasa con un test smoke (`GET /health` 200).
+  - **Hecho cuando:** `backend/tests/conftest.py` provee fixtures `app`, `client` (TestClient), stores in-mem inyectados por override de dependencias y un `assistant_mock` configurable (disponible/down, latencia); los stores de archivo no se tocan en tests; `pytest -q` pasa con un test smoke (`GET /health` 200).
 
 ### 1.2 Contratos compartidos
 
@@ -406,12 +415,12 @@
 
 ---
 
-## Fase 4 — Integración Ollama / E2E y Cierre
+## Fase 4 — Integración IA (servicio de inferencia) / E2E y Cierre
 
-- [x] **[T-059] assistant · cliente Ollama nativo (stdlib) con timeout 60 s y reintento único**
+- [x] **[T-059] assistant · cliente de inferencia nativo (stdlib, OpenAI-compatible, agnóstico del motor) con timeout 60 s y reintento único**
   - **Covers:** RNF-3, caso 14
   - **Dependencias:** [T-001]
-  - **Hecho cuando:** `features/assistant/infrastructure/ollama_client.py` implementa con `urllib`/`http.client` (D2): `ping()` para disponibilidad, `generate(prompt)` para generación, con timeout configurable (default 60 s, RNF-3) y reintento único transparente ante timeout/error; define "fallo de IA" = sin respuesta en el tiempo límite, error del servicio, o respuesta no interpretable (caso 14) y lanza `AssistantUnavailable`; test en `tests/unit/infra/test_ollama_client.py` con servidor HTTP simulado cubre: ping OK, timeout con reintento único, error de servicio → contingencia (`pytest -q` verde).
+  - **Hecho cuando:** `features/assistant/infrastructure/http_assistant_client.py` implementa con `urllib` (D2): `ping()` para disponibilidad (`GET /v1/models`), `generate(prompt)` para generación (`POST /v1/chat/completions`, forma OpenAI), con timeout configurable (default 60 s, RNF-3) y reintento único transparente ante timeout/error; `api_key` opcional (Bearer, proveedores online) y `extra_body` opcional (ajustes por motor); define "fallo de IA" = sin respuesta en el tiempo límite, error del servicio, o respuesta no interpretable (caso 14) y lanza `AssistantUnavailable`; test en `tests/unit/infra/test_assistant_client.py` con servidor HTTP simulado cubre: ping OK, timeout con reintento único, error de servicio → contingencia, Bearer y `extra_body` opcionales (`pytest -q` verde).
 
 - [x] **[T-060] assistant · dominio: prompts y reglas de refinamiento**
   - **Covers:** RF-3 (asignación), RF-4, RF-11
@@ -428,20 +437,20 @@
   - **Dependencias:** [T-061], [T-013]
   - **Hecho cuando:** `POST /assistant/check` requiere rol proponente y: verifica disponibilidad; si está disponible procesa la cola (más antigua → más reciente) y devuelve el resultado (nº de ideas refinadas, fallos); se invoca internamente también al iniciar sesión (login — T-013), al iniciar captura (`/capture/start` — T-031) y al solicitar mejora (T-024), según decisión #4; los disparadores internos no bloquean la respuesta principal (resultado disponible en la cola/notificaciones); tests en `tests/api/test_assistant_api.py` cubren la invocación directa, la integración con login/capture e idempotencia (`pytest -q` verde).
 
-- [x] **[T-063] Integración: captura asistida e2e con Ollama real (mock en tests, real en smoke)**
+- [x] **[T-063] Integración: captura asistida e2e con IA real (mock en tests, real en smoke)**
   - **Covers:** RF-2..RF-6, RF-4
   - **Dependencias:** [T-062], [T-043]
-  - **Hecho cuando:** Con Ollama corriendo (settings reales, no mock), el flujo completo desde la UI: nueva idea → conversación (orden fijo, opciones rápidas generadas por turno D7, título sugerido con Aceptar/Otra/Escribir) → resumen editable → confirmación → idea EN_DESARROLLO origen `asistida` visible en "Mis ideas"; los tests de API que usan `ollama_mock` simulan las respuestas de generación de forma determinista (`pytest -q` verde); el smoke manual queda registrado con capturas/pasos en la tarea.
+  - **Hecho cuando:** Con el servicio de inferencia corriendo (settings reales `INNOV_ASSISTANT_*`, no mock), el flujo completo desde la UI: nueva idea → conversación (orden fijo, opciones rápidas generadas por turno D7, título sugerido con Aceptar/Otra/Escribir) → resumen editable → confirmación → idea EN_DESARROLLO origen `asistida` visible en "Mis ideas"; los tests de API que usan `assistant_mock` simulan las respuestas de generación de forma determinista (`pytest -q` verde); el smoke manual queda registrado con capturas/pasos en la tarea.
 
 - [x] **[T-064] Integración: contingencia e2e (IA caída al inicio y a mitad de conversación)**
   - **Covers:** RF-7, RNF-1, RNF-3, RNF-10, casos 1, 2, 3
   - **Dependencias:** [T-063], [T-045]
-  - **Hecho cuando:** Con Ollama detenido: al iniciar captura, la UI muestra directamente el formulario manual con aviso (caso 1); comenzando una conversación y cayendo la IA a mitad, el chat ofrece el formulario prellenado con los campos ya capturados y el registro final crea la idea `manual` (caso 2); el reinicio único (60 s) no expone al usuario (RNF-3); `pytest -q` verde con el mock de caída; smoke manual documentado.
+  - **Hecho cuando:** Con la IA caída: al iniciar captura, la UI muestra directamente el formulario manual con aviso (caso 1); comenzando una conversación y cayendo la IA a mitad, el chat ofrece el formulario prellenado con los campos ya capturados y el registro final crea la idea `manual` (caso 2); el reinicio único (60 s) no expone al usuario (RNF-3); `pytest -q` verde con el mock de caída; smoke manual documentado.
 
 - [x] **[T-065] Integración: clarificación e2e (refinamiento manual, notificación, aceptación/ajuste)**
   - **Covers:** RF-11, RF-12, RF-13, RNF-1, caso 5
   - **Dependencias:** [T-064], [T-049]
-  - **Hecho cuando:** Con Ollama detenido, se crea una idea manual; con Ollama recuperado, al iniciar sesión la cola se procesa (de más antigua a más reciente) y se genera notificación de idea refinada con acceso directo; la UI muestra la versión refinada vs original; al aceptar, la versión vigente cambia y la idea sigue EN_DESARROLLO (solo se publica por RF-10+RF-15); "Ajustar detalles" reabre la conversación precontextualizada; el refinamiento no tiene caducidad y la idea siguió operativa durante la indisponibilidad (caso 5); `pytest -q` verde; smoke manual documentado.
+  - **Hecho cuando:** Con la IA caída se crea una idea manual; con la IA recuperada, al iniciar sesión la cola se procesa (de más antigua a más reciente) y se genera notificación de idea refinada con acceso directo; la UI muestra la versión refinada vs original; al aceptar, la versión vigente cambia y la idea sigue EN_DESARROLLO (solo se publica por RF-10+RF-15); "Ajustar detalles" reabre la conversación precontextualizada; el refinamiento no tiene caducidad y la idea siguió operativa durante la indisponibilidad (caso 5); `pytest -q` verde; smoke manual documentado.
 
 - [x] **[T-066] Integración: validación e2e (publicación y rechazo) + notificaciones**
   - **Covers:** RF-10, RF-14, RF-15, RF-16, RF-18, RNF-8, caso 9
@@ -666,4 +675,4 @@
 | RF-29 | T-079, T-082, T-085 |
 | RF-30 | T-091, T-092 |
 
-**Cobertura:** los 30 RF (RF-1..RF-30) están cubiertos (RF-21..RF-26 son v2.1, RF-27..RF-29 son v2.2, RF-30 es v2.6 y la v2.4 reafirma RF-24). **Total de tareas:** 92 (68 del MVP v2.0 + 10 de la ampliación v2.1: T-069..T-078 + 8 de la ampliación v2.2: T-079..T-086 + 2 de la corrección de captura v2.3: T-087..T-088 + 2 de la ampliación v2.4: T-089..T-090 + 2 de la ampliación v2.6: T-091..T-092).
+**Cobertura:** los 30 RF (RF-1..RF-30) están cubiertos (RF-21..RF-26 son v2.1, RF-27..RF-29 son v2.2, RF-30 es v2.6, la v2.4 reafirma RF-24 y la v2.6 amplía RF-19/RF-24). **Total de tareas:** 92 (68 del MVP v2.0 + 10 de la ampliación v2.1: T-069..T-078 + 8 de la ampliación v2.2: T-079..T-086 + 2 de la corrección de captura v2.3: T-087..T-088 + 2 de la ampliación v2.4: T-089..T-090 + 2 de la ampliación v2.6: T-091..T-092). El tablero de grupos (81, `groups/`) cubre todas menos las 11 de núcleo no agrupadas (T-001..T-003, T-007, T-008, T-010..T-015).

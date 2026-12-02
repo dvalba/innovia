@@ -5,8 +5,11 @@ Resolves the same coupling the `IdeaLedger` contract resolves for ideas
 improvement (`improve_idea`) without importing the `assistant` feature —
 it depends only on this Protocol, injected via dependency composition.
 
-The reference implementation is `features.assistant.infrastructure.ollama_client`
-(`OllamaClient`, T-059); the test double is `tests.conftest.OllamaMock`.
+This Protocol is the single seam between the application and the LLM inference
+engine: features depend only on it, never on a concrete engine. The reference
+implementation is `features.assistant.infrastructure.http_assistant_client`
+(`HttpAssistantClient`, T-059), an engine-agnostic OpenAI-compatible HTTP
+client; the test double is `tests.conftest.AssistantMock`.
 """
 
 from typing import Protocol, runtime_checkable

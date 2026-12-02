@@ -15,8 +15,9 @@ flujo 503 a mitad de conversación (los campos capturados no se pierden, RNF-10)
 - [x] **T-044** _(FE)_ — `manual-form` + `manual-fields`: 7 obligatorios (proponente prellenado de la cuenta y corregible), validación de no-vacío + formato de contacto (caso 12) antes de habilitar el envío, `POST /ideas` origen `manual`; acepta `prellenado` de ruta; en fallo de envío los datos permanecen (caso 17) _(T-041 G08, T-043)_
 - [x] **T-045** _(FE)_ — Contingencia a mitad: 503 `ASSISTANT_UNAVAILABLE` en `POST /capture/messages` → aviso de interrupción + "Continuar en formulario manual" pasando `fallback.capturedFields` al manual prellenado; 503 en el reinicio → reintento único (RNF-3) antes de contingencia _(T-042 G08, T-044)_
 
-> **Decisión T-045 (RNF-3):** el reintento único (60 s) reside en el cliente Ollama del backend
-> (`ollama_client.py`, T-059), de forma transparente. El frontend no hace reintentos: al recibir
+> **Decisión T-045 (RNF-3):** el reintento único (60 s) reside en el cliente de inferencia del
+> backend (`http_assistant_client.py`, T-059), de forma transparente. El frontend no hace
+> reintentos: al recibir
 > el 503 final muestra un único aviso de contingencia y ofrece el manual prellenado con
 > `fallback.capturedFields` (nada se pierde, RNF-10).
 
@@ -35,7 +36,7 @@ flujo 503 a mitad de conversación (los campos capturados no se pierden, RNF-10)
 
 * `ng build` verde.
 * Manual (mock): chat completo → resumen → confirmar → 201 en Mis ideas; chat completo → caída 503
-  a mitad → manual preinada → fin; sin IA → manual directa (caso 1). (El e2e con Ollama real lo
+  a mitad → manual preinada → fin; sin IA → manual directa (caso 1). (El e2e con IA real lo
   certifica G15.)
 
 ## Qué no se rompe

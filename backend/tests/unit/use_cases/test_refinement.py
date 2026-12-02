@@ -26,7 +26,7 @@ from features.ideas.use_cases.edit_idea import edit_idea
 from features.ideas.use_cases.improve_idea import improve_idea
 from shared.exceptions.handlers import AssistantUnavailable, DomainError
 from shared.utils.persistence import JsonStore
-from tests.conftest import OllamaMock
+from tests.conftest import AssistantMock
 
 
 def _fields(**overrides: object) -> dict:
@@ -67,13 +67,13 @@ def _created(store: IdeaStore, owner_id: str = "u_ana") -> dict:
 
 
 def test_improve_with_ia_registers_a_pending_improvement_version(store: IdeaStore,
-                                                                 ollama_mock: OllamaMock) -> None:
+                                                                 assistant_mock: AssistantMock) -> None:
     created = _created(store)
-    ollama_mock.respond = lambda prompt: _improved_json(
+    assistant_mock.respond = lambda prompt: _improved_json(
         expectedBenefit="Ahorro de 180 horas mensuales de personal cuantificado."
     )
 
-    result = improve_idea(store, ollama_mock, idea_id=created["id"], owner_id="u_ana",
+    result = improve_idea(store, assistant_mock, idea_id=created["id"], owner_id="u_ana",
                           instruction="Cuantifica el beneficio")
 
     version = result["version"]
@@ -81,8 +81,8 @@ def test_improve_with_ia_registers_a_pending_improvement_version(store: IdeaStor
     assert version["status"] == "PENDIENTE"
     assert version["ideaId"] == created["id"]
     assert version["fields"]["expectedBenefit"].startswith("Ahorro de 180 horas")
-    assert ollama_mock.prompts, "the improvement prompt must be generated for the IA"
-    assert "Cuantifica el beneficio" in ollama_mock.prompts[0]
+    assert assistant_mock.prompts, "the improvement prompt must be generated for the IA"
+    assert "Cuantifica el beneficio" in assistant_mock.prompts[0]
 
     idea = result["idea"]
     assert idea["reviewedByAI"] is True
@@ -92,11 +92,11 @@ def test_improve_with_ia_registers_a_pending_improvement_version(store: IdeaStor
 
 
 def test_improve_with_ia_blocks_manual_editing_until_decided(
-    store: IdeaStore, ollama_mock: OllamaMock
+    store: IdeaStore, assistant_mock: AssistantMock
 ) -> None:
     created = _created(store)
-    ollama_mock.respond = lambda prompt: _improved_json()
-    improve_idea(store, ollama_mock, idea_id=created["id"], owner_id="u_ana",
+    assistant_mock.respond = lambda prompt: _improved_json()
+    improve_idea(store, assistant_mock, idea_id=created["id"], owner_id="u_ana",
                  instruction="Mejora el beneficio")
 
     with pytest.raises(DomainError) as error:
@@ -106,10 +106,10 @@ def test_improve_with_ia_blocks_manual_editing_until_decided(
 
 
 def test_improve_does_not_overwrite_the_current_fields(store: IdeaStore,
-                                                       ollama_mock: OllamaMock) -> None:
+                                                       assistant_mock: AssistantMock) -> None:
     created = _created(store)
-    ollama_mock.respond = lambda prompt: _improved_json(title="Título mejorado por la IA")
-    improve_idea(store, ollama_mock, idea_id=created["id"], owner_id="u_ana",
+    assistant_mock.respond = lambda prompt: _improved_json(title="Título mejorado por la IA")
+    improve_idea(store, assistant_mock, idea_id=created["id"], owner_id="u_ana",
                  instruction="Mejora el título")
 
     # The proposal is a version; it is never applied automatically (RF-8).
@@ -120,12 +120,12 @@ def test_improve_does_not_overwrite_the_current_fields(store: IdeaStore,
 
 
 def test_improve_without_ia_saves_the_pending_request_and_returns_the_notice(
-    store: IdeaStore, ollama_mock: OllamaMock
+    store: IdeaStore, assistant_mock: AssistantMock
 ) -> None:
     created = _created(store)
-    ollama_mock.available = False
+    assistant_mock.available = False
 
-    result = improve_idea(store, ollama_mock, idea_id=created["id"], owner_id="u_ana",
+    result = improve_idea(store, assistant_mock, idea_id=created["id"], owner_id="u_ana",
                           instruction="Cuantifica el beneficio")
 
     assert result["notice"] == "IA no disponible; tu solicitud quedará registrada."
@@ -139,20 +139,20 @@ def test_improve_without_ia_saves_the_pending_request_and_returns_the_notice(
     assert stored["generando"] is False
     assert stored["state"] == "EN_DESARROLLO"
     assert store.versions_of(created["id"]) == []
-    assert ollama_mock.prompts == [], "no generation is attempted without the IA"
+    assert assistant_mock.prompts == [], "no generation is attempted without the IA"
 
 
 def test_improve_when_the_generation_fails_falls_back_to_case_10(
-    store: IdeaStore, ollama_mock: OllamaMock
+    store: IdeaStore, assistant_mock: AssistantMock
 ) -> None:
     created = _created(store)
 
     def _fail(prompt: str) -> str:
         raise AssistantUnavailable("ASSISTANT_UNAVAILABLE", "El asistente no respondió.")
 
-    ollama_mock.respond = _fail
+    assistant_mock.respond = _fail
 
-    result = improve_idea(store, ollama_mock, idea_id=created["id"], owner_id="u_ana",
+    result = improve_idea(store, assistant_mock, idea_id=created["id"], owner_id="u_ana",
                           instruction="Cuantifica el beneficio")
 
     assert result["notice"] == "IA no disponible; tu solicitud quedará registrada."
@@ -162,12 +162,12 @@ def test_improve_when_the_generation_fails_falls_back_to_case_10(
 
 
 def test_improve_with_an_uninterpretable_reply_falls_back_to_case_10(
-    store: IdeaStore, ollama_mock: OllamaMock
+    store: IdeaStore, assistant_mock: AssistantMock
 ) -> None:
     created = _created(store)
-    ollama_mock.respond = lambda prompt: "no hay JSON aquí"
+    assistant_mock.respond = lambda prompt: "no hay JSON aquí"
 
-    result = improve_idea(store, ollama_mock, idea_id=created["id"], owner_id="u_ana",
+    result = improve_idea(store, assistant_mock, idea_id=created["id"], owner_id="u_ana",
                           instruction="Cuantifica el beneficio")
 
     assert result["notice"] == "IA no disponible; tu solicitud quedará registrada."
@@ -176,17 +176,17 @@ def test_improve_with_an_uninterpretable_reply_falls_back_to_case_10(
 
 
 def test_improve_clears_a_previous_pending_request_on_success(
-    store: IdeaStore, ollama_mock: OllamaMock
+    store: IdeaStore, assistant_mock: AssistantMock
 ) -> None:
     created = _created(store)
-    ollama_mock.available = False
-    improve_idea(store, ollama_mock, idea_id=created["id"], owner_id="u_ana",
+    assistant_mock.available = False
+    improve_idea(store, assistant_mock, idea_id=created["id"], owner_id="u_ana",
                  instruction="Primera solicitud")
     assert store.get(created["id"])["improvementRequest"] is not None
 
-    ollama_mock.available = True
-    ollama_mock.respond = lambda prompt: _improved_json()
-    improve_idea(store, ollama_mock, idea_id=created["id"], owner_id="u_ana",
+    assistant_mock.available = True
+    assistant_mock.respond = lambda prompt: _improved_json()
+    improve_idea(store, assistant_mock, idea_id=created["id"], owner_id="u_ana",
                  instruction="Segunda solicitud")
 
     assert store.get(created["id"])["improvementRequest"] is None
@@ -196,28 +196,28 @@ def test_improve_clears_a_previous_pending_request_on_success(
 # -- improve_idea guards (RNF-7, RF-8, RF-9) -------------------------------------
 
 
-def test_improve_of_a_missing_idea_is_404(store: IdeaStore, ollama_mock: OllamaMock) -> None:
+def test_improve_of_a_missing_idea_is_404(store: IdeaStore, assistant_mock: AssistantMock) -> None:
     with pytest.raises(DomainError) as error:
-        improve_idea(store, ollama_mock, idea_id="nope", owner_id="u_ana", instruction="X")
+        improve_idea(store, assistant_mock, idea_id="nope", owner_id="u_ana", instruction="X")
     assert error.value.status_code == 404
     assert error.value.code == "IDEA_NOT_FOUND"
 
 
-def test_improve_by_a_non_owner_is_403(store: IdeaStore, ollama_mock: OllamaMock) -> None:
+def test_improve_by_a_non_owner_is_403(store: IdeaStore, assistant_mock: AssistantMock) -> None:
     created = _created(store, owner_id="u_ana")
     with pytest.raises(DomainError) as error:
-        improve_idea(store, ollama_mock, idea_id=created["id"], owner_id="u_otro", instruction="X")
+        improve_idea(store, assistant_mock, idea_id=created["id"], owner_id="u_otro", instruction="X")
     assert error.value.status_code == 403
     assert error.value.code == "NOT_IDEA_OWNER"
     assert store.versions_of(created["id"]) == []
 
 
-def test_improve_outside_en_desarrollo_is_409(store: IdeaStore, ollama_mock: OllamaMock) -> None:
+def test_improve_outside_en_desarrollo_is_409(store: IdeaStore, assistant_mock: AssistantMock) -> None:
     for state in ("SOLICITANDO_PUBLICACION", "VALIDADA_PUBLICA"):
         created = _created(store, owner_id="u_" + state[:3])
         store.update(created["id"], {"state": state})
         with pytest.raises(DomainError) as error:
-            improve_idea(store, ollama_mock, idea_id=created["id"],
+            improve_idea(store, assistant_mock, idea_id=created["id"],
                          owner_id=f"u_{state[:3]}", instruction="X")
         assert error.value.status_code == 409
         assert error.value.code == "IDEA_NOT_IMPROVABLE"
@@ -225,30 +225,30 @@ def test_improve_outside_en_desarrollo_is_409(store: IdeaStore, ollama_mock: Oll
 
 
 def test_improve_while_a_generation_is_in_flight_is_409(
-    store: IdeaStore, ollama_mock: OllamaMock
+    store: IdeaStore, assistant_mock: AssistantMock
 ) -> None:
     created = _created(store)
     store.add_version(idea_id=created["id"], fields=_fields(title="Candidate"),
                       requested_by="improvement", generating=True)
 
     with pytest.raises(DomainError) as error:
-        improve_idea(store, ollama_mock, idea_id=created["id"], owner_id="u_ana",
+        improve_idea(store, assistant_mock, idea_id=created["id"], owner_id="u_ana",
                      instruction="Otra mejora")
     assert error.value.status_code == 409
     assert error.value.code == "GENERATION_IN_PROGRESS"
     assert len(store.versions_of(created["id"])) == 1
-    assert ollama_mock.prompts == []
+    assert assistant_mock.prompts == []
 
 
 # -- decide_version (RF-8, RF-13, decision once) ----------------------------------
 
 
 def test_decide_accept_applies_the_version_and_keeps_en_desarrollo(
-    store: IdeaStore, ollama_mock: OllamaMock
+    store: IdeaStore, assistant_mock: AssistantMock
 ) -> None:
     created = _created(store)
-    ollama_mock.respond = lambda prompt: _improved_json(title="Título vigente")
-    version = improve_idea(store, ollama_mock, idea_id=created["id"], owner_id="u_ana",
+    assistant_mock.respond = lambda prompt: _improved_json(title="Título vigente")
+    version = improve_idea(store, assistant_mock, idea_id=created["id"], owner_id="u_ana",
                            instruction="Mejora el título")["version"]
 
     idea = decide_version(store, idea_id=created["id"], version_id=version["id"],
@@ -263,11 +263,11 @@ def test_decide_accept_applies_the_version_and_keeps_en_desarrollo(
 
 
 def test_decide_discard_keeps_the_current_fields(
-    store: IdeaStore, ollama_mock: OllamaMock
+    store: IdeaStore, assistant_mock: AssistantMock
 ) -> None:
     created = _created(store)
-    ollama_mock.respond = lambda prompt: _improved_json(title="Candidata")
-    version = improve_idea(store, ollama_mock, idea_id=created["id"], owner_id="u_ana",
+    assistant_mock.respond = lambda prompt: _improved_json(title="Candidata")
+    version = improve_idea(store, assistant_mock, idea_id=created["id"], owner_id="u_ana",
                            instruction="Mejora")["version"]
 
     idea = decide_version(store, idea_id=created["id"], version_id=version["id"],
@@ -281,11 +281,11 @@ def test_decide_discard_keeps_the_current_fields(
 
 
 def test_decide_releases_the_generating_flag_for_manual_editing(
-    store: IdeaStore, ollama_mock: OllamaMock
+    store: IdeaStore, assistant_mock: AssistantMock
 ) -> None:
     created = _created(store)
-    ollama_mock.respond = lambda prompt: _improved_json()
-    version = improve_idea(store, ollama_mock, idea_id=created["id"], owner_id="u_ana",
+    assistant_mock.respond = lambda prompt: _improved_json()
+    version = improve_idea(store, assistant_mock, idea_id=created["id"], owner_id="u_ana",
                            instruction="Mejora")["version"]
 
     decide_version(store, idea_id=created["id"], version_id=version["id"],
@@ -297,11 +297,11 @@ def test_decide_releases_the_generating_flag_for_manual_editing(
 
 
 def test_decide_is_once_409_on_the_second_attempt(
-    store: IdeaStore, ollama_mock: OllamaMock
+    store: IdeaStore, assistant_mock: AssistantMock
 ) -> None:
     created = _created(store)
-    ollama_mock.respond = lambda prompt: _improved_json()
-    version = improve_idea(store, ollama_mock, idea_id=created["id"], owner_id="u_ana",
+    assistant_mock.respond = lambda prompt: _improved_json()
+    version = improve_idea(store, assistant_mock, idea_id=created["id"], owner_id="u_ana",
                            instruction="Mejora")["version"]
 
     decide_version(store, idea_id=created["id"], version_id=version["id"],
@@ -314,7 +314,7 @@ def test_decide_is_once_409_on_the_second_attempt(
 
 
 def test_decide_of_an_unknown_version_or_idea_is_404(
-    store: IdeaStore, ollama_mock: OllamaMock
+    store: IdeaStore, assistant_mock: AssistantMock
 ) -> None:
     created = _created(store)
     for kwargs in (
@@ -342,11 +342,11 @@ def test_decide_by_a_non_owner_is_403(store: IdeaStore) -> None:
 
 
 def test_adjust_with_the_ia_offers_the_precontextualized_conversation(
-    store: IdeaStore, ollama_mock: OllamaMock
+    store: IdeaStore, assistant_mock: AssistantMock
 ) -> None:
     created = _created(store)
 
-    result = adjust_in_chat(store, ollama_mock, idea_id=created["id"], owner_id="u_ana")
+    result = adjust_in_chat(store, assistant_mock, idea_id=created["id"], owner_id="u_ana")
 
     assert result["mode"] == "chat"
     assert result["ideaId"] == created["id"]
@@ -356,41 +356,41 @@ def test_adjust_with_the_ia_offers_the_precontextualized_conversation(
 
 
 def test_adjust_without_the_ia_falls_back_to_manual_editing(
-    store: IdeaStore, ollama_mock: OllamaMock
+    store: IdeaStore, assistant_mock: AssistantMock
 ) -> None:
     created = _created(store)
-    ollama_mock.available = False
+    assistant_mock.available = False
 
-    result = adjust_in_chat(store, ollama_mock, idea_id=created["id"], owner_id="u_ana")
+    result = adjust_in_chat(store, assistant_mock, idea_id=created["id"], owner_id="u_ana")
 
     assert result["mode"] == "manual"
     assert result["ideaId"] == created["id"]
     assert result["fields"] == _fields()
     assert store.versions_of(created["id"]) == []
-    assert ollama_mock.prompts == []
+    assert assistant_mock.prompts == []
 
 
-def test_adjust_of_a_missing_idea_is_404(store: IdeaStore, ollama_mock: OllamaMock) -> None:
+def test_adjust_of_a_missing_idea_is_404(store: IdeaStore, assistant_mock: AssistantMock) -> None:
     with pytest.raises(DomainError) as error:
-        adjust_in_chat(store, ollama_mock, idea_id="nope", owner_id="u_ana")
+        adjust_in_chat(store, assistant_mock, idea_id="nope", owner_id="u_ana")
     assert error.value.status_code == 404
     assert error.value.code == "IDEA_NOT_FOUND"
 
 
-def test_adjust_by_a_non_owner_is_403(store: IdeaStore, ollama_mock: OllamaMock) -> None:
+def test_adjust_by_a_non_owner_is_403(store: IdeaStore, assistant_mock: AssistantMock) -> None:
     created = _created(store, owner_id="u_ana")
     with pytest.raises(DomainError) as error:
-        adjust_in_chat(store, ollama_mock, idea_id=created["id"], owner_id="u_otro")
+        adjust_in_chat(store, assistant_mock, idea_id=created["id"], owner_id="u_otro")
     assert error.value.status_code == 403
     assert error.value.code == "NOT_IDEA_OWNER"
 
 
-def test_adjust_outside_en_desarrollo_is_409(store: IdeaStore, ollama_mock: OllamaMock) -> None:
+def test_adjust_outside_en_desarrollo_is_409(store: IdeaStore, assistant_mock: AssistantMock) -> None:
     for state in ("SOLICITANDO_PUBLICACION", "VALIDADA_PUBLICA"):
         created = _created(store, owner_id="u_" + state[:3])
         store.update(created["id"], {"state": state})
         with pytest.raises(DomainError) as error:
-            adjust_in_chat(store, ollama_mock, idea_id=created["id"],
+            adjust_in_chat(store, assistant_mock, idea_id=created["id"],
                            owner_id=f"u_{state[:3]}")
         assert error.value.status_code == 409
         assert error.value.code == "IDEA_NOT_ADJUSTABLE"
@@ -399,29 +399,29 @@ def test_adjust_outside_en_desarrollo_is_409(store: IdeaStore, ollama_mock: Olla
 # -- check_availability (T-061, RF-7) -------------------------------------------------
 
 
-def test_check_availability_reports_ok_when_the_ia_is_up(ollama_mock: OllamaMock) -> None:
-    assert check_availability(ollama_mock) == {"status": "OK"}
+def test_check_availability_reports_ok_when_the_ia_is_up(assistant_mock: AssistantMock) -> None:
+    assert check_availability(assistant_mock) == {"status": "OK"}
 
 
 def test_check_availability_reports_unavailable_when_the_ia_is_down(
-    ollama_mock: OllamaMock,
+    assistant_mock: AssistantMock,
 ) -> None:
-    ollama_mock.available = False
-    assert check_availability(ollama_mock) == {"status": "UNAVAILABLE"}
+    assistant_mock.available = False
+    assert check_availability(assistant_mock) == {"status": "UNAVAILABLE"}
 
 
 # -- refine_manual (T-061, RF-11/RF-12) -------------------------------------------------
 
 
 def test_refine_manual_registers_a_pending_refinement_version(
-    store: IdeaStore, ollama_mock: OllamaMock
+    store: IdeaStore, assistant_mock: AssistantMock
 ) -> None:
     created = _created(store)
-    ollama_mock.respond = lambda prompt: _improved_json(title="Título refinado por la IA")
+    assistant_mock.respond = lambda prompt: _improved_json(title="Título refinado por la IA")
     emitted: list[dict] = []
 
     updated = refine_manual(
-        store, ollama_mock, idea_id=created["id"],
+        store, assistant_mock, idea_id=created["id"],
         emit=lambda payload: emitted.append(payload),
     )
 
@@ -439,25 +439,25 @@ def test_refine_manual_registers_a_pending_refinement_version(
 
 
 def test_refine_manual_of_a_missing_idea_is_404(
-    store: IdeaStore, ollama_mock: OllamaMock
+    store: IdeaStore, assistant_mock: AssistantMock
 ) -> None:
     with pytest.raises(DomainError) as error:
-        refine_manual(store, ollama_mock, idea_id="nope")
+        refine_manual(store, assistant_mock, idea_id="nope")
     assert error.value.status_code == 404
     assert error.value.code == "IDEA_NOT_FOUND"
-    assert ollama_mock.prompts == []
+    assert assistant_mock.prompts == []
 
 
 def test_refine_manual_without_the_ia_changes_nothing(
-    store: IdeaStore, ollama_mock: OllamaMock
+    store: IdeaStore, assistant_mock: AssistantMock
 ) -> None:
     created = _created(store)
-    ollama_mock.available = False
+    assistant_mock.available = False
     emitted: list[dict] = []
 
     assert (
         refine_manual(
-            store, ollama_mock, idea_id=created["id"],
+            store, assistant_mock, idea_id=created["id"],
             emit=lambda payload: emitted.append(payload),
         )
         is None
@@ -465,70 +465,70 @@ def test_refine_manual_without_the_ia_changes_nothing(
     assert store.versions_of(created["id"]) == []
     assert store.get(created["id"])["reviewedByAI"] is False
     assert emitted == []
-    assert ollama_mock.prompts == []
+    assert assistant_mock.prompts == []
 
 
 def test_refine_manual_when_the_generation_fails_changes_nothing(
-    store: IdeaStore, ollama_mock: OllamaMock
+    store: IdeaStore, assistant_mock: AssistantMock
 ) -> None:
     created = _created(store)
 
     def _fail(prompt: str) -> str:
         raise AssistantUnavailable("ASSISTANT_UNAVAILABLE", "Caída durante la generación.")
 
-    ollama_mock.respond = _fail
+    assistant_mock.respond = _fail
 
-    assert refine_manual(store, ollama_mock, idea_id=created["id"]) is None
+    assert refine_manual(store, assistant_mock, idea_id=created["id"]) is None
     assert store.versions_of(created["id"]) == []
     assert store.get(created["id"])["reviewedByAI"] is False
 
 
 def test_refine_manual_with_an_uninterpretable_reply_changes_nothing(
-    store: IdeaStore, ollama_mock: OllamaMock
+    store: IdeaStore, assistant_mock: AssistantMock
 ) -> None:
     created = _created(store)
-    ollama_mock.respond = lambda prompt: "sin JSON en la respuesta"
+    assistant_mock.respond = lambda prompt: "sin JSON en la respuesta"
 
-    assert refine_manual(store, ollama_mock, idea_id=created["id"]) is None
+    assert refine_manual(store, assistant_mock, idea_id=created["id"]) is None
     assert store.versions_of(created["id"]) == []
     assert store.get(created["id"])["reviewedByAI"] is False
-    assert ollama_mock.prompts, "the generation was attempted before the reply failed"
+    assert assistant_mock.prompts, "the generation was attempted before the reply failed"
 
 
 # -- run_refinement_queue (T-061, RF-11) -------------------------------------------------
 
 
 def test_the_queue_is_empty_when_there_is_nothing_pending(
-    store: IdeaStore, ollama_mock: OllamaMock
+    store: IdeaStore, assistant_mock: AssistantMock
 ) -> None:
-    assert run_refinement_queue(store, ollama_mock) == {
+    assert run_refinement_queue(store, assistant_mock) == {
         "status": "OK", "refined": 0, "failed": 0, "pending": 0,
     }
-    assert ollama_mock.prompts == []
+    assert assistant_mock.prompts == []
 
 
 def test_the_queue_reports_unavailable_without_touching_the_ideas(
-    store: IdeaStore, ollama_mock: OllamaMock
+    store: IdeaStore, assistant_mock: AssistantMock
 ) -> None:
     idea_a = create_idea(store, owner_id="u_a", origin="manual",
                          fields=_fields(title="Idea en cola una"))
     idea_b = create_idea(store, owner_id="u_b", origin="manual",
                          fields=_fields(title="Idea en cola dos"))
-    ollama_mock.available = False
-    improve_idea(store, ollama_mock, idea_id=idea_a["id"], owner_id="u_a",
+    assistant_mock.available = False
+    improve_idea(store, assistant_mock, idea_id=idea_a["id"], owner_id="u_a",
                  instruction="Cuídame cuando vuelvas")
 
-    assert run_refinement_queue(store, ollama_mock) == {
+    assert run_refinement_queue(store, assistant_mock) == {
         "status": "UNAVAILABLE", "refined": 0, "failed": 0, "pending": 2,
     }
-    assert ollama_mock.prompts == []
+    assert assistant_mock.prompts == []
     assert store.versions_of(idea_a["id"]) == []
     assert store.versions_of(idea_b["id"]) == []
     assert store.get(idea_a["id"])["improvementRequest"] is not None
 
 
 def test_the_queue_refines_the_manual_ideas_oldest_first(
-    store: IdeaStore, ollama_mock: OllamaMock
+    store: IdeaStore, assistant_mock: AssistantMock
 ) -> None:
     idea_a = create_idea(store, owner_id="u_a", origin="manual",
                          fields=_fields(title="Idea antigua"))
@@ -538,16 +538,16 @@ def test_the_queue_refines_the_manual_ideas_oldest_first(
                          fields=_fields(title="Idea asistida"))
     store.update(idea_a["id"], {"createdAt": "2026-01-01T00:00:00"})
     store.update(idea_b["id"], {"createdAt": "2026-01-02T00:00:00"})
-    ollama_mock.respond = lambda prompt: _improved_json()
+    assistant_mock.respond = lambda prompt: _improved_json()
 
     emitted: list[dict] = []
     summary = run_refinement_queue(
-        store, ollama_mock, emit=lambda payload: emitted.append(payload),
+        store, assistant_mock, emit=lambda payload: emitted.append(payload),
     )
 
     assert summary == {"status": "OK", "refined": 2, "failed": 0, "pending": 0}
-    assert idea_a["title"] in ollama_mock.prompts[0], "the oldest idea goes first (RF-11)"
-    assert idea_b["title"] in ollama_mock.prompts[1]
+    assert idea_a["title"] in assistant_mock.prompts[0], "the oldest idea goes first (RF-11)"
+    assert idea_b["title"] in assistant_mock.prompts[1]
     for idea in (idea_a, idea_b):
         version = store.versions_of(idea["id"])[0]
         assert version["requestedBy"] == "refinement"
@@ -556,13 +556,13 @@ def test_the_queue_refines_the_manual_ideas_oldest_first(
     assert store.versions_of(idea_c["id"]) == [], "assisted ideas are out of the queue"
     assert [payload["id"] for payload in emitted] == [idea_a["id"], idea_b["id"]]
 
-    again = run_refinement_queue(store, ollama_mock)
+    again = run_refinement_queue(store, assistant_mock)
     assert again == {"status": "OK", "refined": 0, "failed": 0, "pending": 0}, \
         "a second pass is idempotent"
 
 
 def test_the_queue_keeps_a_failed_idea_pending_and_retries_the_next_pass(
-    store: IdeaStore, ollama_mock: OllamaMock
+    store: IdeaStore, assistant_mock: AssistantMock
 ) -> None:
     idea_a = create_idea(store, owner_id="u_a", origin="manual",
                          fields=_fields(title="Idea que fallará"))
@@ -576,23 +576,23 @@ def test_the_queue_keeps_a_failed_idea_pending_and_retries_the_next_pass(
             return "respuesta sin JSON"
         return _improved_json()
 
-    ollama_mock.respond = _fail_for_a
+    assistant_mock.respond = _fail_for_a
 
-    assert run_refinement_queue(store, ollama_mock) == {
+    assert run_refinement_queue(store, assistant_mock) == {
         "status": "OK", "refined": 1, "failed": 1, "pending": 1,
     }
     assert store.versions_of(idea_b["id"]) != [], "case 6: the processed is kept"
     assert store.versions_of(idea_a["id"]) == [], "case 6: the failed stays pending"
     assert store.get(idea_a["id"])["state"] == "EN_DESARROLLO"
 
-    ollama_mock.respond = lambda prompt: _improved_json()
-    again = run_refinement_queue(store, ollama_mock)
+    assistant_mock.respond = lambda prompt: _improved_json()
+    again = run_refinement_queue(store, assistant_mock)
     assert again == {"status": "OK", "refined": 1, "failed": 0, "pending": 0}
     assert store.versions_of(idea_a["id"])[0]["requestedBy"] == "refinement"
 
 
 def test_the_queue_converts_the_stored_improvement_request(
-    store: IdeaStore, ollama_mock: OllamaMock
+    store: IdeaStore, assistant_mock: AssistantMock
 ) -> None:
     idea = create_idea(store, owner_id="u_req", origin="manual",
                        fields=_fields(title="Idea con solicitud guardada"))
@@ -600,18 +600,18 @@ def test_the_queue_converts_the_stored_improvement_request(
                         fields=_fields(title="Idea que espera en cola"))
     store.update(idea["id"], {"createdAt": "2026-01-01T00:00:00"})
     store.update(other["id"], {"createdAt": "2026-01-02T00:00:00"})
-    ollama_mock.available = False
-    improve_idea(store, ollama_mock, idea_id=idea["id"], owner_id="u_req",
+    assistant_mock.available = False
+    improve_idea(store, assistant_mock, idea_id=idea["id"], owner_id="u_req",
                  instruction="Cuantifica el ahorro")
 
-    ollama_mock.available = True
-    ollama_mock.respond = lambda prompt: _improved_json(
+    assistant_mock.available = True
+    assistant_mock.respond = lambda prompt: _improved_json(
         expectedBenefit="Ahorro de 200 horas mensuales cuantificado."
     )
     emitted: list[dict] = []
 
     summary = run_refinement_queue(
-        store, ollama_mock, emit=lambda payload: emitted.append(payload),
+        store, assistant_mock, emit=lambda payload: emitted.append(payload),
     )
 
     # One assistant action per idea per pass: the conversion takes this pass,
@@ -620,7 +620,7 @@ def test_the_queue_converts_the_stored_improvement_request(
     version = store.versions_of(idea["id"])[0]
     assert version["requestedBy"] == "improvement", "case 10 keeps the improvement"
     assert version["status"] == "PENDIENTE"
-    assert "Cuantifica el ahorro" in ollama_mock.prompts[0], \
+    assert "Cuantifica el ahorro" in assistant_mock.prompts[0], \
         "the stored instruction drives the conversion"
     payload = store.get(idea["id"])
     assert payload["improvementRequest"] is None, "the stored request is consumed"
@@ -632,25 +632,25 @@ def test_the_queue_converts_the_stored_improvement_request(
 
 
 def test_the_queue_retries_a_failed_conversion_and_later_refines_the_idea(
-    store: IdeaStore, ollama_mock: OllamaMock
+    store: IdeaStore, assistant_mock: AssistantMock
 ) -> None:
     idea = create_idea(store, owner_id="u_req", origin="manual",
                        fields=_fields(title="Idea con solicitud guardada"))
-    ollama_mock.available = False
-    improve_idea(store, ollama_mock, idea_id=idea["id"], owner_id="u_req",
+    assistant_mock.available = False
+    improve_idea(store, assistant_mock, idea_id=idea["id"], owner_id="u_req",
                  instruction="Mejora el alcance")
 
-    ollama_mock.available = True
-    ollama_mock.respond = lambda prompt: "sin JSON en la respuesta"
-    assert run_refinement_queue(store, ollama_mock) == {
+    assistant_mock.available = True
+    assistant_mock.respond = lambda prompt: "sin JSON en la respuesta"
+    assert run_refinement_queue(store, assistant_mock) == {
         "status": "OK", "refined": 0, "failed": 1, "pending": 1,
     }
     assert store.get(idea["id"])["improvementRequest"] is not None, \
         "the request stays saved for the next pass"
     assert store.versions_of(idea["id"]) == []
 
-    ollama_mock.respond = lambda prompt: _improved_json()
-    assert run_refinement_queue(store, ollama_mock) == {
+    assistant_mock.respond = lambda prompt: _improved_json()
+    assert run_refinement_queue(store, assistant_mock) == {
         "status": "OK", "refined": 1, "failed": 0, "pending": 1,
     }
     assert store.versions_of(idea["id"])[0]["requestedBy"] == "improvement"
@@ -658,7 +658,7 @@ def test_the_queue_retries_a_failed_conversion_and_later_refines_the_idea(
 
     # The conversion is not a refinement: one action per idea per pass, the
     # refinement follows and the queue converges.
-    assert run_refinement_queue(store, ollama_mock) == {
+    assert run_refinement_queue(store, assistant_mock) == {
         "status": "OK", "refined": 1, "failed": 0, "pending": 0,
     }
     assert [v["requestedBy"] for v in store.versions_of(idea["id"])] == [
@@ -667,28 +667,28 @@ def test_the_queue_retries_a_failed_conversion_and_later_refines_the_idea(
 
 
 def test_the_queue_converts_a_pending_request_of_an_assisted_idea(
-    store: IdeaStore, ollama_mock: OllamaMock
+    store: IdeaStore, assistant_mock: AssistantMock
 ) -> None:
     idea = create_idea(store, owner_id="u_asis", origin="asistida",
                        fields=_fields(title="Idea asistida con solicitud"))
     store.update(idea["id"], {"createdAt": "2026-01-01T00:00:00"})
-    ollama_mock.available = False
-    improve_idea(store, ollama_mock, idea_id=idea["id"], owner_id="u_asis",
+    assistant_mock.available = False
+    improve_idea(store, assistant_mock, idea_id=idea["id"], owner_id="u_asis",
                  instruction="Amplía los recursos")
 
-    ollama_mock.available = True
-    ollama_mock.respond = lambda prompt: _improved_json()
+    assistant_mock.available = True
+    assistant_mock.respond = lambda prompt: _improved_json()
 
-    assert run_refinement_queue(store, ollama_mock) == {
+    assert run_refinement_queue(store, assistant_mock) == {
         "status": "OK", "refined": 1, "failed": 0, "pending": 0,
     }
     version = store.versions_of(idea["id"])[0]
     assert version["requestedBy"] == "improvement"
-    assert "Amplía los recursos" in ollama_mock.prompts[0]
+    assert "Amplía los recursos" in assistant_mock.prompts[0]
 
 
 def test_a_pending_request_outside_en_desarrollo_is_ignored(
-    store: IdeaStore, ollama_mock: OllamaMock
+    store: IdeaStore, assistant_mock: AssistantMock
 ) -> None:
     idea = create_idea(store, owner_id="u_soli", origin="manual",
                        fields=_fields(title="Idea ya en publicación"))
@@ -698,7 +698,7 @@ def test_a_pending_request_outside_en_desarrollo_is_ignored(
         "requestedAt": "2026-01-01T00:00:00",
     }})
 
-    assert run_refinement_queue(store, ollama_mock) == {
+    assert run_refinement_queue(store, assistant_mock) == {
         "status": "OK", "refined": 0, "failed": 0, "pending": 0,
     }
     assert store.versions_of(idea["id"]) == []
@@ -708,11 +708,11 @@ def test_a_pending_request_outside_en_desarrollo_is_ignored(
 # -- contracts sanity ---------------------------------------------------------------
 
 
-def test_the_ollama_mock_and_client_satisfy_the_assistant_contract() -> None:
-    from features.assistant.infrastructure.ollama_client import OllamaClient
+def test_the_assistant_mock_and_client_satisfy_the_assistant_contract() -> None:
+    from features.assistant.infrastructure.http_assistant_client import HttpAssistantClient
     from shared.contracts.assistant_client import AssistantClient
 
-    mock = OllamaMock(available=False)
-    real = OllamaClient("http://localhost:11434", "llama3.2")
+    mock = AssistantMock(available=False)
+    real = HttpAssistantClient("http://localhost:8000", "test-model")
     assert isinstance(mock, AssistantClient)
     assert isinstance(real, AssistantClient)

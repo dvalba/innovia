@@ -26,7 +26,7 @@ from features.ideas.use_cases.create_idea import create_idea
 from features.ideas.use_cases.improve_idea import improve_idea
 from features.notifications.infrastructure.notification_store import NotificationStore
 from shared.utils.password import hash_password
-from tests.conftest import InMemoryDirectory, InMemoryStore, OllamaMock
+from tests.conftest import AssistantMock, InMemoryDirectory, InMemoryStore
 
 PROPOSER = "u_ana"
 
@@ -75,7 +75,7 @@ def env():
     })
     ledger = IdeaStore(InMemoryStore(), InMemoryStore())
     notifications = NotificationStore(InMemoryStore())
-    mock = OllamaMock()
+    mock = AssistantMock()
     token_store = TokenStore(InMemoryStore(), ttl_minutes=480, now_factory=datetime.now)
     main_app.dependency_overrides[deps_module.get_user_directory] = lambda: directory
     main_app.dependency_overrides[deps_module.get_token_store] = lambda: token_store

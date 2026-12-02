@@ -2,7 +2,7 @@
 
 ## Proyecto
 
-Plataforma web inteligente para la captura, estructuración y evaluación automatizada de iniciativas de innovación mediante la integración de un modelo de lenguaje local en Ollama. Arquitectura basada en FastAPI (Python 3.14+) y Angular 20+ con Tailwind CSS.
+Plataforma web inteligente para la captura, estructuración y evaluación automatizada de iniciativas de innovación mediante la integración de un servicio de inferencia de IA agnóstico del motor (cualquier endpoint compatible con OpenAI: vLLM, Ollama, llama.cpp local o proveedor online; la configuración vive en `backend/.env`). Arquitectura basada en FastAPI (Python 3.14+) y Angular 20+ con Tailwind CSS.
 
 ## Comandos
 

@@ -25,7 +25,7 @@ from features.validation.infrastructure.threshold_store import ThresholdStore
 from shared.contracts.evaluation import EVALUATION_CRITERIA
 from shared.contracts.idea_ledger import IDEA_FIELDS
 from shared.utils.password import hash_password
-from tests.conftest import InMemoryDirectory, InMemoryStore, OllamaMock
+from tests.conftest import AssistantMock, InMemoryDirectory, InMemoryStore
 
 ADMIN = "u_admin"
 PAST_DEADLINE = "2020-01-01T00:00:00"
@@ -112,8 +112,8 @@ def idea_ledger() -> IdeaStore:
 
 
 @pytest.fixture()
-def mock() -> OllamaMock:
-    return OllamaMock(available=False)
+def mock() -> AssistantMock:
+    return AssistantMock(available=False)
 
 
 @pytest.fixture()

@@ -1,8 +1,8 @@
 # Plan de Implementación Técnico — Innov-IA MVP
 
 **Documento:** specs/001-innovation-evaluation-mvp/plan.md
-**Versión:** 1.3
-**Depende de:** `specs/001-innovation-evaluation-mvp/spec.md` (v2.4, definitiva) y `docs/CONSTITUTION.md`
+**Versión:** 1.4
+**Depende de:** `specs/001-innovation-evaluation-mvp/spec.md` (v2.6, definitiva) y `docs/CONSTITUTION.md`
 **Naturaleza:** Este documento es un plan técnico (arquitectura, contratos y pseudocódigo). No contiene código de implementación y no modifica contratos sin actualizar antes la especificación, conforme a la inmutabilidad de contratos (Constitución §5.2).
 
 Cada sección incluye una **Trazabilidad RF** que asigna explícitamente los requisitos funcionales (RF-1 … RF-29) que cubre.
@@ -29,6 +29,16 @@ Cada sección incluye una **Trazabilidad RF** que asigna explícitamente los req
 > recomputa** (los debates existentes conservan su fecha almacenada, sin migración). Se retiran
 > `PUT /admin/ideas/{ideaId}/debate/deadline`, el use case `adjust_deadline`, el esquema `DebateDeadlineRequest`
 > y el rastro `Debate.adjustments` (v2.4, D23).
+>
+> **v1.4 (ampliación v2.6 y desacople del motor):** Controles del administrador sobre el debate de cada
+> idea publicada (RF-24): cierre inmediato, fecha de cierre concreta (solo el día) y reapertura
+> (`POST /catalog/{id}/debate/admin/close`, `PUT …/admin/deadline`, `POST …/admin/reopen`, solo rol
+> admin; audita quién y cuándo, RNF-11); enlace al debate público desde el detalle de *Mis ideas*
+> (RF-19). Desacople del motor de inferencia (D2): el cliente es **agnóstico del motor**
+> (`HttpAssistantClient`, OpenAI-compatible), `api_key` opcional (proveedores online) y `extra_body`
+> opcional (ajustes por motor, p. ej. `enable_thinking`); la configuración del servicio pasa a las
+> variables `INNOV_ASSISTANT_*` (plantilla documentada en `backend/.env.example`) — cambiar de motor
+> o de modelo es configuración, nunca código.
 
 ---
 
@@ -164,7 +174,7 @@ backend/
 │
 ├── shared/
 │   ├── config/
-│   │   └── settings.py               # Variables de entorno (Ollama URL, modelo, timeouts)
+│   │   └── settings.py               # Variables de entorno (servicio de inferencia: URL, modelo, timeout, api_key, ajustes por motor)
 │   ├── exceptions/
 │   │   └── handlers.py               # Manejadores globales (ver §3.7)
 │   └── utils/
@@ -233,7 +243,7 @@ backend/
     │   ├── routers/
     │   │   └── assistant.py
     │   └── infrastructure/
-    │       └── ollama_client.py      # Cliente nativo (urllib) — ver §5
+    │       └── http_assistant_client.py # Cliente nativo (urllib), OpenAI-compatible, agnóstico del motor — ver §5
     │
     ├── validation/                  # Cola del especialista y decisión
     │   ├── domain/
@@ -1437,7 +1447,7 @@ func NOTIFICAR_CALIBRACION_PENDIENTE(idea):                    # RF-27/RF-18 (tr
 | # | Decisión adoptada | Alternativa(s) descartada(s) | Motivo |
 |---|---|---|---|
 | D1 | **Persistencia por JSON** (abstracción estándar en `shared/utils/persistence.py`), un archivo JSON por entidad / ruta | BD relacional (SQLite / PostgreSQL), ORM (SQLAlchemy) | Constitución §6.1 prohíbe dependencias externas ajenas a fastapi/pydantic/uvicorn/pytest; `sqlite3` (stdlib) fue descartado por falta de un ecosistema de esquema JSON nativo y para mantener la capa `infrastructure` sin librerías ajenas. El JSON por ruta satisface el alcance del MVP. Se deja documentado como sustitución futura. |
-| D2 | **Cliente Ollama nativo** (stdlib, p. ej. `urllib`/http.client) | Librería cliente de Ollama, `requests`, `httpx` | Constitución §6.1: solo stdlib + dependencias base. La llamada a Ollama es un POST HTTP simple (modelo + mensajes), resoluble sin paquete. |
+| D2 | **Cliente de inferencia nativo y agnóstico del motor** (stdlib `urllib`, API OpenAI-compatible) | Librería cliente de Ollama, `requests`, `httpx` | Constitución §6.1: solo stdlib + dependencias base. La llamada es un POST HTTP simple (modelo + mensajes) a **cualquier servicio OpenAI-compatible** (vLLM, Ollama, llama.cpp local o proveedor online), resoluble sin paquete. `api_key` opcional (online) y `extra_body` opcional (ajustes por motor); cambiar de motor o de modelo es un cambio de configuración (`INNOV_ASSISTANT_*`, `backend/.env`), nunca de código. |
 | D3 | **Sesiones por token (portador)** almacenado en `infrastructure/token_store.py` | JWT firmado (requiere `pyjwt`), cookies de sesión propias del servidor | `pyjwt` está fuera de las dependencias permitidas (§6.1). Un token opaco con store propio evita la dependencia y cumple RF-1 (login/logout/sesiones). |
 | D4 | **No hay borradores** | Borrador persistente de conversación/idea | Decisión explícita de la spec (RF-6/RF-7, §8.5, caso 7): la idea existe solo al registrar. Simplifica el modelo: `IdeaVersion` solo para versiones IA ya registradas. |
 | D5 | **Refinamiento bajo demanda (régimen perezoso)** | Tarea/worker de fondo que vigila la IA | Decisión #4 de la spec: verifica al iniciar sesión, al iniciar captura, al pedir mejora, al abrir idea pendiente. Elimina un componente de orquestación persistente; no añade dependencias de programación (cero nuevas). |
@@ -1500,14 +1510,14 @@ Alineada con la Constitución §6.2 y la regla operativa: **solo backend** con `
 |---|---|---|
 | `domain/` de cada feature | Reglas de negocio puras sin I/O: máquina de estados, validaciones, reglas de roles | `pytest` + fixtures |
 | `use_cases/` | Casos de uso orquestrando dominio + infrastructures simuladas | `pytest` con mocks de la capa infra |
-| `infrastructure/` (clientes) | `ollama_client`, stores, token_store | `pytest` con mocks HTTP / archivos temporales |
+| `infrastructure/` (clientes) | `http_assistant_client`, stores, token_store | `pytest` con mocks HTTP / archivos temporales |
 | `routers/` (API) | Contratos HTTP, códigos, payloads, flujo chat y fallback | `fastapi.testclient` + JSON |
 
 ### 6.2 Estructura de tests
 
 ```text
 backend/tests/
-├── conftest.py                     # fixtures: app, testclient, stores in-mem, ollama mock
+├── conftest.py                     # fixtures: app, testclient, stores in-mem, assistant mock
 ├── unit/
 │   ├── domain/
 │   │   ├── test_state_machine.py   # transiciones válidas/inválidas (RNF-9)
@@ -1526,7 +1536,7 @@ backend/tests/
 │   │   ├── test_evaluation.py      # PENDING → reintento, aceptar/sustituir en cualquier orden (caso 23)
 │   │   └── test_users_roles.py     # RF-17, caso 16
 │   └── infra/
-│       ├── test_ollama_client.py   # timeout 60s, reintento único, fallo → contingencia (RNF-3)
+│       ├── test_assistant_client.py # timeout 60s, reintento único, fallo → contingencia (RNF-3), Bearer y extra_body opcionales
 │       └── test_stores.py          # persistencia JSON (incl. debate.json)
 └── api/
     ├── test_auth.py                # RF-1: login/logout/me, 401/403
@@ -1575,7 +1585,7 @@ backend/tests/
 
 ### 6.4 Mocks y dependencias en pruebas
 
-* Ollama se **mockea** en `conftest.py` (sin servicio real) para testear el comportamiento de disponibilidad, timeout y refinamiento de forma determinista.
+* El servicio de inferencia se **mockea** en `conftest.py` (`AssistantMock`, sin servicio real) para testear el comportamiento de disponibilidad, timeout y refinamiento de forma determinista.
 * Los stores usan una variante en memoria (o archivos temporales) para no contaminar.
 * Se respetan timeouts configurables (60 s por defecto, RNF-3) para testear el reintento único.
 

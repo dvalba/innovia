@@ -6,12 +6,17 @@ Precedence per variable (highest wins):
      lines, optional quotes — no dependency),
   3. the built-in default.
 
-The `.env` file keeps local deployment configuration (the Ollama address/model,
-the admin seed, CORS) so the application runs on any machine without exporting
-variables; the real environment (and the test `monkeypatch`/subprocess envs)
-always wins over it.
+The `.env` file keeps local deployment configuration (the LLM inference service
+address/model, the admin seed, CORS) so the application runs on any machine
+without exporting variables; the real environment (and the test
+`monkeypatch`/subprocess envs) always wins over it.
+
+The inference-service variables (`INNOV_ASSISTANT_*`) are engine-agnostic: they
+point at any OpenAI-compatible endpoint (a local server or an online provider),
+so switching model or engine never requires a code change.
 """
 
+import json
 import os
 import pathlib
 
@@ -66,18 +71,34 @@ def _read_str(name: str, default: str) -> str:
     return _lookup(name) if _lookup(name) is not None else default
 
 
+def _read_json(name: str) -> dict | None:
+    """An optional JSON object from the environment (e.g. engine-specific
+    chat-completion parameters); `None` when unset or not a JSON object."""
+    raw = _lookup(name)
+    if raw is None:
+        return None
+    try:
+        value = json.loads(raw)
+    except ValueError:
+        return None
+    return value if isinstance(value, dict) else None
+
+
 class Settings:
     """Typed configuration values.
 
-    The no-argument constructor reads the environment (default: local Ollama).
-    Any field can be explicitly overridden for tests and initialization.
+    The no-argument constructor reads the environment (default: a local
+    inference service at `http://localhost:8000`). Any field can be explicitly
+    overridden for tests and initialization.
     """
 
     def __init__(
         self,
-        ollama_base_url: str | None = None,
-        ollama_model: str | None = None,
-        ollama_timeout: int | None = None,
+        assistant_base_url: str | None = None,
+        assistant_model: str | None = None,
+        assistant_timeout: int | None = None,
+        assistant_api_key: str | None = None,
+        assistant_chat_extra: dict | None = None,
         data_dir: str | None = None,
         cors_origins: list[str] | None = None,
         session_ttl_minutes: int | None = None,
@@ -89,14 +110,26 @@ class Settings:
         org_mission: str | None = None,
         org_objectives: str | None = None,
     ) -> None:
-        self.ollama_base_url = ollama_base_url if ollama_base_url is not None else _read_str(
-            "OLLAMA_BASE_URL", "http://localhost:11434"
+        # Engine-agnostic inference-service configuration: any OpenAI-compatible
+        # endpoint (local server or online provider). Switching model/engine is
+        # a change here (or in `backend/.env`), never in code.
+        self.assistant_base_url = assistant_base_url if assistant_base_url is not None else _read_str(
+            "INNOV_ASSISTANT_BASE_URL", "http://localhost:8000"
         )
-        self.ollama_model = ollama_model if ollama_model is not None else _read_str(
-            "OLLAMA_MODEL", "llama3.2"
+        self.assistant_model = assistant_model if assistant_model is not None else _read_str(
+            "INNOV_ASSISTANT_MODEL", ""
         )
-        self.ollama_timeout = ollama_timeout if ollama_timeout is not None else _read_int(
-            "OLLAMA_TIMEOUT", 60
+        self.assistant_timeout = assistant_timeout if assistant_timeout is not None else _read_int(
+            "INNOV_ASSISTANT_TIMEOUT", 60
+        )
+        # Optional `Bearer` token, only needed by online providers.
+        self.assistant_api_key = assistant_api_key if assistant_api_key is not None else _lookup(
+            "INNOV_ASSISTANT_API_KEY"
+        )
+        # Optional engine-specific chat-completion parameters (a JSON object),
+        # e.g. vLLM's `{"chat_template_kwargs": {"enable_thinking": false}}`.
+        self.assistant_chat_extra = assistant_chat_extra if assistant_chat_extra is not None else _read_json(
+            "INNOV_ASSISTANT_CHAT_EXTRA"
         )
         self.data_dir = pathlib.Path(data_dir) if data_dir is not None else pathlib.Path(
             _read_str("INNOV_DATA_DIR", "data")

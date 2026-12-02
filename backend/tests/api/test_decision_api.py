@@ -26,7 +26,7 @@ from features.org.infrastructure.org_store import OrgStore
 from features.validation.infrastructure.threshold_store import ThresholdStore
 from shared.contracts.evaluation import EVALUATION_CRITERIA
 from shared.utils.password import hash_password
-from tests.conftest import InMemoryDirectory, InMemoryStore, OllamaMock
+from tests.conftest import AssistantMock, InMemoryDirectory, InMemoryStore
 
 PROPOSER = "u_ana"
 SPECIALIST = "u_solo"
@@ -83,8 +83,8 @@ def directory() -> InMemoryDirectory:
 
 
 @pytest.fixture()
-def mock() -> OllamaMock:
-    return OllamaMock(available=False)
+def mock() -> AssistantMock:
+    return AssistantMock(available=False)
 
 
 @pytest.fixture()

@@ -10,7 +10,7 @@ moves on accept, EN_DESARROLLO kept, decision once) and the publication
 request (409 on the second transition, RNF-9).
 
 The `auth` fixture injects an unavailable assistant by default (deterministic
-case-10, no network to the local Ollama); the with-IA tests re-override the
+case-10, no network to the local inference service); the with-IA tests re-override the
 provider with an available mock whose reply is programmed in-place.
 
 Versions for the `decide` tests are registered directly on the in-memory
@@ -31,7 +31,7 @@ from features.auth.infrastructure.token_store import TokenStore
 from features.ideas.domain.validate import validar_campos
 from features.ideas.infrastructure.idea_store import IdeaStore
 from shared.utils.password import hash_password
-from tests.conftest import InMemoryDirectory, InMemoryStore, OllamaMock
+from tests.conftest import AssistantMock, InMemoryDirectory, InMemoryStore
 
 
 def _fields(**overrides: object) -> dict:
@@ -101,10 +101,10 @@ def auth(directory, idea_ledger):
     main_app.dependency_overrides[deps_module.get_user_directory] = lambda: directory
     main_app.dependency_overrides[deps_module.get_token_store] = lambda: token_store
     main_app.dependency_overrides[deps_module.get_idea_ledger] = lambda: idea_ledger
-    # Deterministic case-10 by default: no network to the local Ollama. The
+    # Deterministic case-10 by default: no network to the local inference service. The
     # with-IA tests re-override the provider with an available mock in-place.
     main_app.dependency_overrides[deps_module.get_assistant_client] = (
-        lambda: OllamaMock(available=False)
+        lambda: AssistantMock(available=False)
     )
     # T-062: the /improve background check must not reach the real stores.
     main_app.dependency_overrides[deps_module.get_assistant_check] = (
@@ -308,7 +308,7 @@ def test_improve_409_while_a_generation_is_in_flight(auth, idea_ledger) -> None:
 
 
 def test_improve_with_ia_creates_a_pending_version_and_blocks_edits(auth) -> None:
-    mock = OllamaMock(available=True)
+    mock = AssistantMock(available=True)
     mock.respond = lambda prompt: _improved_fields_json(
         expectedBenefit="180 horas ahorradas al mes, cuantificadas.")
     main_app.dependency_overrides[deps_module.get_assistant_client] = lambda: mock
@@ -335,7 +335,7 @@ def test_improve_with_ia_creates_a_pending_version_and_blocks_edits(auth) -> Non
 
 
 def test_improve_with_an_uninterpretable_reply_returns_the_case_10_notice(auth) -> None:
-    mock = OllamaMock(available=True)
+    mock = AssistantMock(available=True)
     mock.respond = lambda prompt: "respuesta sin JSON"
     main_app.dependency_overrides[deps_module.get_assistant_client] = lambda: mock
 

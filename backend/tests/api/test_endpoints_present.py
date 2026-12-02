@@ -39,7 +39,7 @@ from features.ideas.use_cases.improve_idea import CASE_10_NOTICE
 from features.notifications.infrastructure.notification_store import NotificationStore
 from features.org.infrastructure.org_store import OrgStore
 from shared.utils.password import hash_password
-from tests.conftest import InMemoryDirectory, InMemoryStore, OllamaMock, turn_options_json
+from tests.conftest import AssistantMock, InMemoryDirectory, InMemoryStore, turn_options_json
 
 BACKEND_ROOT = Path(__file__).resolve().parents[2]
 
@@ -101,7 +101,7 @@ def env():
     conversations = ConversationStore(InMemoryStore())
     notifications = NotificationStore(InMemoryStore())
     org_store = OrgStore(InMemoryStore())
-    mock = OllamaMock()
+    mock = AssistantMock()
     mock.respond = _smart_respond
     token_store = TokenStore(InMemoryStore(), ttl_minutes=480, now_factory=datetime.now)
 

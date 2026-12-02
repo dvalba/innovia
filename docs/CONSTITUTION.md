@@ -66,7 +66,7 @@ backend/
     └── <feature_name>/   # Módulo encapsulado por característica de negocio
         ├── domain/       # Modelos de dominio puros y reglas de negocio
         ├── use_cases/    # Casos de uso e orquestación de la lógica
-        ├── infrastructure/# Integración con Ollama, persistencia y clientes externos
+        ├── infrastructure/# Integración con el servicio de inferencia de IA, persistencia y clientes externos
         └── routers/      # Endpoints de FastAPI y esquemas de validación (Pydantic)
 
 ```
@@ -75,7 +75,7 @@ backend/
 
 * **`domain/`:** Contiene la lógica y estructuras de negocio más puras. Prohibido importar dependencias de FastAPI, Pydantic o librerías de infraestructura en esta capa.
 * **`use_cases/`:** Coordina el flujo de datos desde y hacia los modelos de dominio.
-* **`infrastructure/`:** Implementa los detalles técnicos (comunicación con la API local de Ollama, acceso a datos o servicios externos).
+* **`infrastructure/`:** Implementa los detalles técnicos (comunicación con el servicio de inferencia de IA, acceso a datos o servicios externos).
 * **`routers/`:** Define las rutas HTTP, mapea entradas y salidas mediante esquemas Pydantic y delega la ejecución a los casos de uso correspondientes.
 
 ---

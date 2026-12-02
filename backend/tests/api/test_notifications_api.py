@@ -31,7 +31,7 @@ from features.notifications.infrastructure.notification_store import Notificatio
 from features.org.infrastructure.org_store import OrgStore
 from shared.contracts.evaluation import EVALUATION_CRITERIA
 from shared.utils.password import hash_password
-from tests.conftest import InMemoryDirectory, InMemoryStore, OllamaMock
+from tests.conftest import AssistantMock, InMemoryDirectory, InMemoryStore
 
 PAST_DEADLINE = "2020-01-01T00:00:00"
 
@@ -134,7 +134,7 @@ def auth(directory, idea_ledger, notify_store):
     main_app.dependency_overrides[deps_module.get_idea_ledger] = lambda: idea_ledger
     main_app.dependency_overrides[deps_module.get_notification_store] = lambda: notify_store
     main_app.dependency_overrides[deps_module.get_assistant_client] = (
-        lambda: OllamaMock(available=False)
+        lambda: AssistantMock(available=False)
     )
 
     def _client(user_id: str = "u_ana", token: bool = True) -> TestClient:
@@ -299,7 +299,7 @@ def test_calibration_fans_pending_out_to_active_specialists_at_closure(
     active specialist is invited to calibrate it (`IDEA_CALIBRATION_PENDING`).
     The fanout fires once, only to active specialists, and never to the proponent
     or the deactivated one."""
-    mock = OllamaMock(available=True)
+    mock = AssistantMock(available=True)
     mock.respond = lambda _prompt: evaluation_json()
     main_app.dependency_overrides[deps_module.get_assistant_client] = lambda: mock
     main_app.dependency_overrides[deps_module.get_org_store] = lambda: OrgStore(InMemoryStore())

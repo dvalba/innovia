@@ -1,15 +1,19 @@
 # Innov-IA
 
 Plataforma web inteligente para la **captura, estructuración y evaluación automatizada de
-iniciativas de innovación**, con la ayuda de un modelo de lenguaje local (Ollama).
+iniciativas de innovación**, con la ayuda de un servicio de inferencia de IA
+(cualquier endpoint compatible con OpenAI: vLLM, Ollama, llama.cpp local o proveedor online).
 
 - **Backend:** FastAPI sobre Python, arquitectura por features (auth, users, ideas, capture,
   validation, assistant, notifications), persistencia local en JSON (sin base de datos) y sin
   dependencias externas al stack base.
 - **Frontend:** Angular 20+ + Tailwind CSS, organizado por features, con rutas lazy,
   interceptores de autenticación/errores, sesión reactiva y guards por rol.
-- **IA:** un cliente local que consulta a Ollama para la captura asistida (7 campos),
-  generación de títulos, mejoras y refinamiento de ideas.
+- **IA:** un cliente HTTP agnóstico del motor que consume cualquier servicio de
+  inferencia compatible con OpenAI (local u online) para la captura asistida (6 campos),
+  generación de títulos, mejoras, refinamiento, debate (`@asistant`) y evaluación.
+  La configuración del servicio vive en `backend/.env` (ver `backend/.env.example`):
+  cambiar de motor o de modelo es un cambio de configuración, nunca de código.
 
 La especificación del MVP y su plan de desarrollo viven en
 `specs/001-innovation-evaluation-mvp/` (spec, plan, tareas y grupos de desarrollo vertical).
@@ -21,7 +25,7 @@ Consultar también `docs/constitution.md` y las guías de `docs/guides/`.
 backend/            API FastAPI (app/, features/, shared/, tests/, pyproject.toml)
   features/<feature>/   cada feature con domain/ use_cases/ infrastructure/ routers/
   shared/               contratos, persistencia JSON, errores, config, contraseñas
-  tests/                pytest (unit + api), stores in-mem y mock de Ollama
+  tests/                pytest (unit + api), stores in-mem y mock del asistente
 frontend/         Aplicación Angular (src/app: features/ + shared/)
   src/app/features/<f>/  auth, admin, capture, my-ideas, validation, catalog
   src/app/shared/        layout, guards, interceptores, sesión, tipos, componentes comunes
@@ -33,9 +37,10 @@ docs/             constitution y guías técnicas (FastAPI, Angular, Tailwind)
 
 - Python 3.12+ y Node.js 20+ (npm). El backend **no se instala como paquete**: se corre
   desde `backend/` (por eso los tests pasan `pythonpath=["."]` en `pyproject.toml`).
-- Ollama corriendo en `http://localhost:11434` **solo** para las funciones de IA
-  (captura asistida, mejoras, refinamiento). Login, usuarios, ideas manuales, validación y
-  notificaciones funcionan sin él: el sistema degrada a manual cuando la IA no responde.
+- El servicio de inferencia de IA **solo** para las funciones de IA (captura asistida,
+  mejoras, refinamiento, debate y evaluación). Login, usuarios, ideas manuales, validación
+  y notificaciones funcionan sin él: el sistema degrada a manual cuando la IA no responde.
+  Su dirección y modelo se configuran en `backend/.env` (plantilla: `backend/.env.example`).
 
 ## Arranque rápido (los dos servicios)
 
@@ -72,9 +77,9 @@ INNOV_ADMIN_USERNAME=admin INNOV_ADMIN_PASSWORD=admin123 \
   `INNOV_ADMIN_PASSWORD` no se siembra nadie y habrá que crearlo por API).
 - Datos persistentes en `backend/data/` (`users.json`, `sessions.json`), ignorada por git.
 - Verificación: `curl http://localhost:8000/health` → `{"status":"ok"}`.
-- Endpoints de la API actual: `/auth/*` (login, logout, me, change-password),
-  `/users*` (listado, alta con contraseña temporal, roles, habilitar/desactivar) y `/health`.
-  El resto del plan aparece conforme se implementan sus grupos.
+- La API completa del MVP (auth, users, capture, ideas, validation, catalog y debate,
+  assistant, notifications, admin y health) está documentada en la spec
+  (`specs/001-innovation-evaluation-mvp/spec.md`).
 - Tests y lint: `cd backend && .venv/bin/pytest -q && .venv/bin/ruff check .`
 
 ## Arrancar el frontend (puerto 4200)
@@ -107,9 +112,9 @@ Con ambos corriendo (8000 y 4200), en `http://localhost:4200` ya se puede ejerci
 5. **Guards por rol**: sin sesión, solo existe `/login`; cada sección protege su rol y un 401
    en cualquier llamada limpia la sesión y devuelve a login.
 
-Lo demás (captura asistida, mis ideas, validación, catálogo, notificaciones, asistente) va
-apareciendo en sus páginas conforme se cierran los grupos de `specs/.../groups/`; mientras, las
-páginas muestran su placeholder.
+Con los 16 grupos cerrados (estado en `specs/001-innovation-evaluation-mvp/tasks.md`), todas
+las funcionalidades del MVP están disponibles en esas páginas: captura asistida, mis ideas,
+validación, catálogo público (con debate y evaluación), notificaciones y administración.
 
 > **Nota:** `ng build` produce un bundle estático que no lleva el proxy de desarrollo; para
 > servirlo de forma conectada en producción habría que reenviar la misma lista de rutas

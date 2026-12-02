@@ -10,7 +10,7 @@ message, a blank request as a plain message, a dangling link 400), the
 pending-retry when the assistant is down (case 20), and the deadline closure
 (once, idempotent) with the AI summary and its pending retry (cases 18/21).
 
-The `OllamaMock` is a single instance per test so a test can take the
+The `AssistantMock` is a single instance per test so a test can take the
 assistant down and back mid-flow (the real client is overridden); the
 `debate_store` and `debate_days_store` autouse fixtures from `conftest.py`
 keep the debates and the global setting in memory.
@@ -28,7 +28,7 @@ from features.auth.infrastructure.token_store import TokenStore
 from features.ideas.infrastructure.idea_store import IdeaStore
 from features.org.infrastructure.org_store import OrgStore
 from shared.utils.password import hash_password
-from tests.conftest import InMemoryDirectory, InMemoryStore, OllamaMock
+from tests.conftest import AssistantMock, InMemoryDirectory, InMemoryStore
 
 PROPOSER = "u_ana"
 OTHER = "u_beto"
@@ -76,8 +76,8 @@ def directory() -> InMemoryDirectory:
 
 
 @pytest.fixture()
-def mock() -> OllamaMock:
-    return OllamaMock()
+def mock() -> AssistantMock:
+    return AssistantMock()
 
 
 @pytest.fixture()

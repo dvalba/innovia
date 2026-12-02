@@ -5,7 +5,7 @@
   `app.dependency_overrides` (feature routers support this by exposing
   their dependencies through `Depends`).
 - `make_store`: factory for in-memory stores (one per test).
-- `ollama_mock`: simulated Ollama client, configurable (`available`,
+- `assistant_mock`: simulated assistant client, configurable (`available`,
   `latency`, `respond`), with no real service involved.
 """
 
@@ -88,8 +88,8 @@ class InMemoryDirectory:
         return [copy.deepcopy(user) for user in self.users.values()]
 
 
-class OllamaMock:
-    """Simulated Ollama client (plan §6.4).
+class AssistantMock:
+    """Simulated assistant client (plan §6.4).
 
     Configurable per test through attributes:
       - `available`: True/False (ping and generate).
@@ -172,8 +172,8 @@ def make_store() -> Callable[[], InMemoryStore]:
 
 
 @pytest.fixture()
-def ollama_mock() -> OllamaMock:
-    return OllamaMock()
+def assistant_mock() -> AssistantMock:
+    return AssistantMock()
 
 
 @pytest.fixture()

@@ -30,7 +30,7 @@ from features.validation.infrastructure.threshold_store import ThresholdStore
 from shared.contracts.evaluation import EVALUATION_CRITERIA
 from shared.contracts.idea_ledger import IDEA_FIELDS
 from shared.utils.password import hash_password
-from tests.conftest import InMemoryDirectory, InMemoryStore, OllamaMock
+from tests.conftest import AssistantMock, InMemoryDirectory, InMemoryStore
 
 
 def _fields(**overrides: object) -> dict:
@@ -76,8 +76,8 @@ def idea_ledger() -> IdeaStore:
 
 
 @pytest.fixture()
-def mock() -> OllamaMock:
-    return OllamaMock(available=False)
+def mock() -> AssistantMock:
+    return AssistantMock(available=False)
 
 
 @pytest.fixture()

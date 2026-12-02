@@ -38,9 +38,9 @@ from features.capture.use_cases import suggest_title as title_uc
 from features.ideas.infrastructure.idea_store import IdeaStore
 from shared.exceptions.handlers import AssistantUnavailable, DomainError, ValidationFailed
 from tests.conftest import (
+    AssistantMock,
     InMemoryDirectory,
     InMemoryStore,
-    OllamaMock,
     options_for_label,
     turn_options_json,
 )
@@ -121,7 +121,7 @@ def _assistant_for(
 
 def test_start_without_assistant_returns_the_manual_signal() -> None:
     store = _store()
-    assistant = OllamaMock(available=False)
+    assistant = AssistantMock(available=False)
     result = start_uc.start_conversation(store, assistant, _directory(), user_id=PROPOSER)
     assert result["mode"] == "manual"
     assert result["resumed"] is False
@@ -136,7 +136,7 @@ def test_start_without_assistant_returns_the_manual_signal() -> None:
 
 def test_start_with_assistant_creates_and_greets_field_one() -> None:
     store = _store()
-    result = start_uc.start_conversation(store, OllamaMock(), _directory(), user_id=PROPOSER)
+    result = start_uc.start_conversation(store, AssistantMock(), _directory(), user_id=PROPOSER)
     assert result["mode"] == "assistant"
     assert result["resumed"] is False
     payload = result["conversation"]
@@ -156,11 +156,11 @@ def test_start_with_assistant_creates_and_greets_field_one() -> None:
 
 def test_start_resumes_an_existing_active_conversation() -> None:
     store = _store()
-    first = start_uc.start_conversation(store, OllamaMock(), _directory(), user_id=PROPOSER)
+    first = start_uc.start_conversation(store, AssistantMock(), _directory(), user_id=PROPOSER)
     first_id = first["conversation"]["id"]
     # Answer the first field to move the turn forward, so the resume is visible.
     _answer_field(store, first_id, "description", "Una idea cualquiera.")
-    second = start_uc.start_conversation(store, OllamaMock(), _directory(), user_id=PROPOSER)
+    second = start_uc.start_conversation(store, AssistantMock(), _directory(), user_id=PROPOSER)
     assert second["resumed"] is True
     assert second["conversation"]["id"] == first_id
     assert second["conversation"]["currentField"] == "title"
@@ -174,8 +174,8 @@ def test_another_user_starts_his_own_conversation() -> None:
     store = _store()
     directory = _directory()
     directory.create({"id": "u_beto", "username": "beto", "name": "Beto", "roles": ["proponente"], "active": True})
-    a = start_uc.start_conversation(store, OllamaMock(), directory, user_id="u_ana")
-    b = start_uc.start_conversation(store, OllamaMock(), directory, user_id="u_beto")
+    a = start_uc.start_conversation(store, AssistantMock(), directory, user_id="u_ana")
+    b = start_uc.start_conversation(store, AssistantMock(), directory, user_id="u_beto")
     assert a["conversation"]["id"] != b["conversation"]["id"]
     assert len(store.list()) == 2
 
@@ -346,7 +346,7 @@ def test_a_mid_conversation_ia_failure_falls_back_to_the_manual_form() -> None:
     store, cid = _captured({"description": "lo capturado"}, "title")
     with pytest.raises(AssistantUnavailable) as error:
         msg_uc.process_message(
-            store, OllamaMock(available=False), conversation_id=cid, user_id=PROPOSER,
+            store, AssistantMock(available=False), conversation_id=cid, user_id=PROPOSER,
             message="mi idea",
         )
     # 503 with the captured fields: the client pre-fills the manual form
@@ -357,14 +357,14 @@ def test_a_mid_conversation_ia_failure_falls_back_to_the_manual_form() -> None:
     # The conversation stays unusable by chat until activated (G08 handles it).
     with pytest.raises(AssistantUnavailable):
         msg_uc.process_message(
-            store, OllamaMock(available=True), conversation_id=cid, user_id=PROPOSER,
+            store, AssistantMock(available=True), conversation_id=cid, user_id=PROPOSER,
             message="otra vez",
         )
 
 
 def test_an_uninterpretable_reply_also_falls_back() -> None:
     store, cid = _captured({}, "description")
-    assistant = OllamaMock(available=True)
+    assistant = AssistantMock(available=True)
     assistant.respond = lambda prompt: "esto no es JSON"
     with pytest.raises(AssistantUnavailable) as error:
         msg_uc.process_message(
@@ -784,7 +784,7 @@ def test_start_resumes_a_summary_conversation_with_its_summary() -> None:
     """v2.3: without an ACTIVA, `start` resumes the RESUMEN with its editable
     summary — the captured fields are never lost (RF-2/RF-6, decision D22)."""
     store, cid = _resumen(_complete_summary())
-    result = start_uc.start_conversation(store, OllamaMock(), _directory(), user_id=PROPOSER)
+    result = start_uc.start_conversation(store, AssistantMock(), _directory(), user_id=PROPOSER)
     assert result["mode"] == "assistant"
     assert result["resumed"] is True
     assert result["conversation"]["id"] == cid
@@ -816,7 +816,7 @@ def test_start_prefers_active_over_summary() -> None:
     resumen.state = "RESUMEN"
     store.create(resumen)
     active_id, resumen_id = "c_act", "c_res"
-    result = start_uc.start_conversation(store, OllamaMock(), _directory(), user_id=PROPOSER)
+    result = start_uc.start_conversation(store, AssistantMock(), _directory(), user_id=PROPOSER)
     assert result["resumed"] is True
     assert result["conversation"]["id"] == active_id
     assert result["state"] == "ACTIVA"
@@ -827,7 +827,7 @@ def test_start_prefers_active_over_summary() -> None:
     assert store.get(resumen_id)["state"] == "RESUMEN"
     # After the ACTIVA ends, the RESUMEN becomes the resume candidate.
     store.set_state(active_id, "TERMINADA", current_state="ACTIVA")
-    second = start_uc.start_conversation(store, OllamaMock(), _directory(), user_id=PROPOSER)
+    second = start_uc.start_conversation(store, AssistantMock(), _directory(), user_id=PROPOSER)
     assert second["resumed"] is True
     assert second["conversation"]["id"] == resumen_id
     assert second["state"] == "RESUMEN"
@@ -838,11 +838,11 @@ def test_start_outcomes_carry_state_and_summary_fields() -> None:
     """v2.3: every start outcome carries coherent `state`/`summary` so the
     client can route (ACTIVA chat vs RESUMEN summary vs manual form)."""
     store = _store()
-    result = start_uc.start_conversation(store, OllamaMock(), _directory(), user_id=PROPOSER)
+    result = start_uc.start_conversation(store, AssistantMock(), _directory(), user_id=PROPOSER)
     assert result["state"] == "ACTIVA"
     assert result["summary"] is None
     store2 = _store()
-    result2 = start_uc.start_conversation(store2, OllamaMock(available=False), _directory(),
+    result2 = start_uc.start_conversation(store2, AssistantMock(available=False), _directory(),
                                           user_id=PROPOSER)
     assert result2["mode"] == "manual"
     assert result2["state"] is None
@@ -857,7 +857,7 @@ def test_abandon_from_active_finishes_the_conversation() -> None:
     assert result == {"conversationId": cid, "state": "TERMINADA"}
     assert store.get(cid)["state"] == "TERMINADA"
     # The limit is freed: a new capture can start (the guard no longer blocks).
-    again = start_uc.start_conversation(store, OllamaMock(), _directory(), user_id=PROPOSER)
+    again = start_uc.start_conversation(store, AssistantMock(), _directory(), user_id=PROPOSER)
     assert again["resumed"] is False
     assert again["conversation"]["id"] != cid
 
@@ -868,7 +868,7 @@ def test_abandon_from_summary_finishes_the_conversation() -> None:
     assert result == {"conversationId": cid, "state": "TERMINADA"}
     assert store.get(cid)["state"] == "TERMINADA"
     # A TERMINADA conversation is never resumed by `start`.
-    result2 = start_uc.start_conversation(store, OllamaMock(), _directory(), user_id=PROPOSER)
+    result2 = start_uc.start_conversation(store, AssistantMock(), _directory(), user_id=PROPOSER)
     assert result2["resumed"] is False
     assert result2["conversation"]["id"] != cid
 

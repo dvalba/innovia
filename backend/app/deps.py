@@ -33,7 +33,7 @@ from typing import Annotated
 from fastapi import Depends, Request
 
 from features.assistant.domain.evaluation import retry_pending_evaluations
-from features.assistant.infrastructure.ollama_client import OllamaClient
+from features.assistant.infrastructure.http_assistant_client import HttpAssistantClient
 from features.assistant.use_cases.run_refinement_queue import run_refinement_queue
 from features.auth.domain.session import Session
 from features.auth.infrastructure.token_store import TokenStore
@@ -96,12 +96,20 @@ def get_idea_ledger():
     return _idea_ledger()
 
 
-def get_assistant_client() -> OllamaClient:
-    """DI provider for the assistant client (override in tests)."""
-    return OllamaClient(
-        settings.ollama_base_url,
-        settings.ollama_model,
-        timeout=float(settings.ollama_timeout),
+def get_assistant_client() -> HttpAssistantClient:
+    """DI provider for the assistant client (override in tests).
+
+    The client is engine-agnostic: it speaks the OpenAI-compatible API, so the
+    deployment (local server or online provider) is fixed entirely by the
+    `INNOV_ASSISTANT_*` settings — the base URL, the model, the optional
+    `api_key` and the optional engine-specific `extra_body`.
+    """
+    return HttpAssistantClient(
+        settings.assistant_base_url,
+        settings.assistant_model,
+        timeout=float(settings.assistant_timeout),
+        api_key=settings.assistant_api_key,
+        extra_body=settings.assistant_chat_extra,
     )
 
 
