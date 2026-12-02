@@ -6,11 +6,10 @@ Plataforma web inteligente para la captura, estructuración y evaluación automa
 
 ## Comandos
 
-* **Ambos (dev):** `./run.sh` desde la raíz (crea el entorno si falta; `BACKEND_PORT`/`FRONTEND_PORT` para cambiar puertos; `./run.sh backend|frontend` para uno solo)
-* **Backend:** `cd innov-ia/backend && uvicorn app.main:app --reload`
-* **Frontend:** `cd innov-ia/frontend && ng serve`
-* **Pruebas:** `pytest -q`
-* **Linting Backend:** `ruff check .`
+* **Ambos (dev):** `make dev` desde la raíz (equivale a `./run.sh`; crea el entorno si falta; `BACKEND_PORT`/`FRONTEND_PORT` para cambiar puertos; `make dev-backend`/`make dev-frontend` para uno solo)
+* **Pruebas:** `make test` (pytest del backend)
+* **Linting:** `make lint` (ruff del backend)
+* **Build frontend:** `make build` (ng build)
 
 ## Estilo y convenciones
 
